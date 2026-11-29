@@ -201,7 +201,12 @@ private class EditMenuFilter: NSObject, NSMenuDelegate {
     }
 }
 
+enum LabPreferences {
+    static let visibilityKey = "showExperimentalLab"
+}
+
 struct AppCommands: Commands {
+    @AppStorage(LabPreferences.visibilityKey) private var showsLab = false
     var workspace: WorkspaceController
 
     var body: some Commands {
@@ -282,6 +287,8 @@ struct AppCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(tool.shortcutKey), modifiers: [])
                     .disabled(workspace.active.isEditingText)
             }
+            Divider()
+            Toggle("Show Lab (Experimental)", isOn: $showsLab)
         }
     }
 }

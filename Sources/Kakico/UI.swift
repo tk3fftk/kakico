@@ -238,10 +238,11 @@ struct EmptyState: View {
 /// Shared icon-in-tile label used by the palette and action-bar buttons; the
 /// content shape matches `MiroTileButtonStyle`'s 11pt hover/pressed fill.
 private func tileIcon(_ symbol: String, tint: Color,
-                      iconSize: CGFloat = 20, tile: CGFloat = 40) -> some View {
+                      iconSize: CGFloat = 20, tile: CGFloat = 40, yOffset: CGFloat = 0) -> some View {
     Image(systemName: symbol)
         .font(.system(size: iconSize, weight: .medium))
         .foregroundStyle(tint)
+        .offset(y: yOffset)
         .frame(width: tile, height: tile)
         .contentShape(.rect(cornerRadius: 11))
 }
@@ -454,13 +455,14 @@ private struct ColorPresetPanel: View {
 // MARK: - Floating action bar (share / copy / export)
 
 struct ActionBar: View {
+    @AppStorage(LabPreferences.visibilityKey) private var showsLab = false
     var controller: CanvasController
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(spacing: 4) {
             DragOutWell(controller: controller)
-                .frame(width: 32, height: 32)
+                .frame(width: 36, height: 36)
                 .help("Drag out to share as PNG")
 
             // Copy confirmation comes from the shared toast that
@@ -470,6 +472,24 @@ struct ActionBar: View {
             }
             actionTile("square.and.arrow.down", help: "Export image") {
                 ExportService.exportPanel(controller)
+            }
+            if showsLab {
+                Menu {
+                    Section("Lab (Experimental)") {
+                        Button("Copy PNG as Base64") {
+                            ExportService.copyPNGAsBase64(controller)
+                        }
+                    }
+                } label: {
+                    tileIcon("flask", tint: MiroTheme.textSecondary(scheme),
+                             iconSize: 16, tile: 36, yOffset: 1)
+                }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .buttonStyle(MiroTileButtonStyle())
+                .frame(width: 36, height: 36)
+                .accessibilityLabel("Lab (Experimental)")
+                .help("Lab (Experimental)")
             }
         }
         .miroFloatingPanel()
