@@ -505,7 +505,12 @@ final class CanvasNSView: NSView {
             controller.document?.mutate(id) { $0.translate(by: delta) }
             drag = .moving(id, last: p)
         case .handle(let id, let role), .creating(let id, let role):
-            controller.document?.mutate(id) { $0.moveHandle(role, to: p) }
+            controller.document?.mutate(id) { annotation in
+                annotation.moveHandle(role, to: p)
+                guard role == .bottomRight, case .text(var text) = annotation else { return }
+                text.size.height = max(text.size.height, Renderer.suggestedSize(for: text).height)
+                annotation = .text(text)
+            }
         case .cropping(let anchor):
             controller.document?.crop = CGRect(corner: anchor, p)
         case .movingCrop(let last):
