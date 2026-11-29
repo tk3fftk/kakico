@@ -237,7 +237,7 @@ struct EmptyState: View {
 
 /// Shared icon-in-tile label used by the palette and action-bar buttons; the
 /// content shape matches `MiroTileButtonStyle`'s 11pt hover/pressed fill.
-private func tileIcon(_ symbol: String, tint: Color,
+func tileIcon(_ symbol: String, tint: Color,
                       iconSize: CGFloat = 20, tile: CGFloat = 40, yOffset: CGFloat = 0) -> some View {
     Image(systemName: symbol)
         .font(.system(size: iconSize, weight: .medium))
@@ -455,7 +455,6 @@ private struct ColorPresetPanel: View {
 // MARK: - Floating action bar (share / copy / export)
 
 struct ActionBar: View {
-    @AppStorage(LabPreferences.visibilityKey) private var showsLab = false
     var controller: CanvasController
     @Environment(\.colorScheme) private var scheme
 
@@ -473,27 +472,7 @@ struct ActionBar: View {
             actionTile("square.and.arrow.down", help: "Export image") {
                 ExportService.exportPanel(controller)
             }
-            if showsLab {
-                Menu {
-                    Section("Lab (Experimental)") {
-                        Button("Copy PNG as Base64") {
-                            ExportService.copyPNG(controller, as: .base64)
-                        }
-                        Button("Copy PNG as Data URL") {
-                            ExportService.copyPNG(controller, as: .dataURL)
-                        }
-                    }
-                } label: {
-                    tileIcon("flask", tint: MiroTheme.textSecondary(scheme),
-                             iconSize: 16, tile: 36, yOffset: 1)
-                }
-                .menuStyle(.button)
-                .menuIndicator(.hidden)
-                .buttonStyle(MiroTileButtonStyle())
-                .frame(width: 36, height: 36)
-                .accessibilityLabel("Lab (Experimental)")
-                .help("Lab (Experimental)")
-            }
+            LabMenu(controller: controller)
         }
         .miroFloatingPanel()
     }
