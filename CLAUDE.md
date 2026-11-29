@@ -51,4 +51,5 @@ Senior macOS Engineer, specializing in SwiftUI and AppKit.
 
 - Keep PRs focused; one logical change per PR.
 - Include a brief description of what changed and why.
+- Before committing Swift changes, run `aqua exec -- swiftlint --strict` from the repository root and fix any violations.
 - All tests must pass (`swift test`) and the app must build (`bash scripts/build-app.sh`) before merging.

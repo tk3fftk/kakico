@@ -237,11 +237,17 @@ struct EmptyState: View {
 
 /// Shared icon-in-tile label used by the palette and action-bar buttons; the
 /// content shape matches `MiroTileButtonStyle`'s 11pt hover/pressed fill.
-private func tileIcon(_ symbol: String, tint: Color,
-                      iconSize: CGFloat = 20, tile: CGFloat = 40) -> some View {
+func tileIcon(
+    _ symbol: String,
+    tint: Color,
+    iconSize: CGFloat = 20,
+    tile: CGFloat = 40,
+    yOffset: CGFloat = 0
+) -> some View {
     Image(systemName: symbol)
         .font(.system(size: iconSize, weight: .medium))
         .foregroundStyle(tint)
+        .offset(y: yOffset)
         .frame(width: tile, height: tile)
         .contentShape(.rect(cornerRadius: 11))
 }
@@ -460,7 +466,7 @@ struct ActionBar: View {
     var body: some View {
         HStack(spacing: 4) {
             DragOutWell(controller: controller)
-                .frame(width: 32, height: 32)
+                .frame(width: 36, height: 36)
                 .help("Drag out to share as PNG")
 
             // Copy confirmation comes from the shared toast that
@@ -471,6 +477,7 @@ struct ActionBar: View {
             actionTile("square.and.arrow.down", help: "Export image") {
                 ExportService.exportPanel(controller)
             }
+            LabMenu(controller: controller)
         }
         .miroFloatingPanel()
     }
