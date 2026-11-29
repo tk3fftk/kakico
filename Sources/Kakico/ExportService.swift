@@ -41,13 +41,16 @@ enum ExportService {
         controller.flashToast("Copied to clipboard")
     }
 
-    static func copyPNGAsBase64(_ controller: CanvasController) {
+    enum PNGTextFormat { case base64, dataURL }
+
+    static func copyPNG(_ controller: CanvasController, as format: PNGTextFormat,
+                        clipboard: NSPasteboard = .general) {
         guard let png = pngData(controller) else { NSSound.beep(); return }
-        let text = png.base64EncodedString()
-        let clipboard = NSPasteboard.general
+        let base64 = png.base64EncodedString()
+        let text = format == .dataURL ? "data:image/png;base64," + base64 : base64
         clipboard.clearContents()
         guard clipboard.setString(text, forType: .string) else { NSSound.beep(); return }
-        controller.flashToast("Copied PNG as Base64")
+        controller.flashToast(format == .dataURL ? "Copied PNG as Data URL" : "Copied PNG as Base64")
     }
 
     private static let exportFormatKey = "exportFormat"

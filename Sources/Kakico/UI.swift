@@ -477,7 +477,10 @@ struct ActionBar: View {
                 Menu {
                     Section("Lab (Experimental)") {
                         Button("Copy PNG as Base64") {
-                            ExportService.copyPNGAsBase64(controller)
+                            ExportService.copyPNG(controller, as: .base64)
+                        }
+                        Button("Copy PNG as Data URL") {
+                            ExportService.copyPNG(controller, as: .dataURL)
                         }
                     }
                 } label: {
