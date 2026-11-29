@@ -3,13 +3,10 @@
 
 ```
 bash scripts/build-app.sh
-swiftlint --strict
 ```
 
 Runs a release build, assembles the app bundle, ad-hoc signs, and verifies.
 Output: `build/Kakico.app`
-
-Run SwiftLint before handing off Swift changes. CI uses SwiftLint 0.65.1, configured in `aqua.yaml`.
 
 ---
 
@@ -54,4 +51,5 @@ Senior macOS Engineer, specializing in SwiftUI and AppKit.
 
 - Keep PRs focused; one logical change per PR.
 - Include a brief description of what changed and why.
+- Before committing Swift changes, run `aqua exec -- swiftlint --strict` from the repository root and fix any violations.
 - All tests must pass (`swift test`) and the app must build (`bash scripts/build-app.sh`) before merging.
