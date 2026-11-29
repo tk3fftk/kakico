@@ -36,8 +36,10 @@ struct LabMenu: View {
 
     private enum PNGTextFormat { case base64, dataURL }
 
-    private func copyPNG(as format: PNGTextFormat,
-                        clipboard: NSPasteboard = .general) {
+    private func copyPNG(
+        as format: PNGTextFormat,
+        clipboard: NSPasteboard = .general
+    ) {
         guard let png = ExportService.pngData(controller) else { NSSound.beep(); return }
         let base64 = png.base64EncodedString()
         let text = format == .dataURL ? "data:image/png;base64," + base64 : base64

@@ -237,8 +237,13 @@ struct EmptyState: View {
 
 /// Shared icon-in-tile label used by the palette and action-bar buttons; the
 /// content shape matches `MiroTileButtonStyle`'s 11pt hover/pressed fill.
-func tileIcon(_ symbol: String, tint: Color,
-                      iconSize: CGFloat = 20, tile: CGFloat = 40, yOffset: CGFloat = 0) -> some View {
+func tileIcon(
+    _ symbol: String,
+    tint: Color,
+    iconSize: CGFloat = 20,
+    tile: CGFloat = 40,
+    yOffset: CGFloat = 0
+) -> some View {
     Image(systemName: symbol)
         .font(.system(size: iconSize, weight: .medium))
         .foregroundStyle(tint)
