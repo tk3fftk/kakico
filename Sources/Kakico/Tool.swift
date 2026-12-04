@@ -12,6 +12,8 @@ enum Tool: String, CaseIterable, Identifiable {
     case crop
     case backgroundTransparency
 
+    static let standardTools = allCases.filter { $0 != .backgroundTransparency }
+
     var id: String { rawValue }
 
     var label: String {

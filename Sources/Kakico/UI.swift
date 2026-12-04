@@ -294,6 +294,7 @@ struct ToolPalette: View {
             palette
             if controller.tool == .backgroundTransparency {
                 VStack(alignment: .leading) {
+                    Label(Tool.backgroundTransparency.label, systemImage: Tool.backgroundTransparency.symbol)
                     Text("Color tolerance · \(Int(controller.colorTolerance))")
                     Slider(value: $controller.colorTolerance, in: 0...255, step: 1)
                         .accessibilityLabel("Color tolerance")
@@ -312,7 +313,7 @@ struct ToolPalette: View {
 
     private var palette: some View {
         VStack(spacing: 4) {
-            ForEach(Tool.allCases) { tool in
+            ForEach(Tool.standardTools) { tool in
                 Button {
                     if reduceMotion {
                         controller.tool = tool

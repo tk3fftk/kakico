@@ -14,6 +14,10 @@ struct LabMenu: View {
         if showsLab {
             Menu {
                 Section("Lab (Experimental)") {
+                    Button(Tool.backgroundTransparency.label) {
+                        controller.tool = .backgroundTransparency
+                    }
+                    Divider()
                     Button("Copy PNG as Base64") {
                         copyPNG(as: .base64)
                     }
