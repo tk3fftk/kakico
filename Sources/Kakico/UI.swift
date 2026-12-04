@@ -293,14 +293,38 @@ struct ToolPalette: View {
         HStack(alignment: .center, spacing: 8) {
             palette
             if controller.tool == .backgroundTransparency {
-                VStack(alignment: .leading) {
-                    Label(Tool.backgroundTransparency.label, systemImage: Tool.backgroundTransparency.symbol)
-                    Text("Color tolerance · \(Int(controller.colorTolerance))")
-                    Slider(value: $controller.colorTolerance, in: 0...255, step: 1)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: Tool.backgroundTransparency.symbol)
+                            .font(.subheadline)
+                            .foregroundStyle(MiroTheme.textSecondary(scheme))
+                        Text(Tool.backgroundTransparency.label)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Color tolerance")
+                                .foregroundStyle(MiroTheme.textSecondary(scheme))
+                            Spacer()
+                            Text("\(Int(controller.colorTolerance.rounded()))")
+                                .monospacedDigit()
+                        }
+                        .font(.caption)
+                        MiroSlider(
+                            value: Binding(
+                                get: { CGFloat(controller.colorTolerance) },
+                                set: { controller.colorTolerance = Double($0) }
+                            ),
+                            range: 0...255,
+                            onEditingChanged: { _ in },
+                            width: 164
+                        )
                         .accessibilityLabel("Color tolerance")
+                    }
                 }
-                .padding(10)
-                .frame(width: 180)
+                .frame(width: 164)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
                 .miroFloatingPanel()
             } else if showsColorPresets {
                 ColorPresetPanel(controller: controller)
