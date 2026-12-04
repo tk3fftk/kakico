@@ -10,6 +10,7 @@ enum Tool: String, CaseIterable, Identifiable {
     case text
     case pixelate
     case crop
+    case backgroundTransparency
 
     var id: String { rawValue }
 
@@ -23,6 +24,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .text: return "Text"
         case .pixelate: return "Pixelate"
         case .crop: return "Crop"
+        case .backgroundTransparency: return "Remove Background Color"
         }
     }
 
@@ -37,6 +39,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .text: return "t"
         case .pixelate: return "p"
         case .crop: return "c"
+        case .backgroundTransparency: return "b"
         }
     }
 
@@ -51,6 +54,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .text: return "textformat"
         case .pixelate: return "squareshape.split.3x3"
         case .crop: return "crop"
+        case .backgroundTransparency: return "eraser"
         }
     }
 
@@ -61,7 +65,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .arrow, .line: return .segment
         case .rectangle, .ellipse: return .shape
         case .text: return .text
-        case .select, .pixelate, .crop: return nil
+        case .select, .pixelate, .crop, .backgroundTransparency: return nil
         }
     }
 }
