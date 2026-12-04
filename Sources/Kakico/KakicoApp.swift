@@ -202,6 +202,7 @@ private class EditMenuFilter: NSObject, NSMenuDelegate {
 }
 
 struct AppCommands: Commands {
+    @AppStorage(ClipboardFormat.preferenceKey) private var clipboardFormat = ClipboardFormat.automatic
     @AppStorage(LabPreferences.visibilityKey) private var showsLab = false
     var workspace: WorkspaceController
 
@@ -234,6 +235,12 @@ struct AppCommands: Commands {
                 .keyboardShortcut("c", modifiers: [.command, .shift])
                 .disabled(!workspace.active.hasDocument)
             Divider()
+            Picker("Copy Image Format", selection: $clipboardFormat) {
+                ForEach(ClipboardFormat.allCases, id: \.self) { format in
+                    Text(format.rawValue).tag(format)
+                }
+            }
+            .pickerStyle(.menu)
             Picker("Export Bounds", selection: Binding(
                 get: { workspace.active.exportBounds },
                 set: { workspace.active.exportBounds = $0 }
