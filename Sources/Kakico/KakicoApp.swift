@@ -90,16 +90,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
-        // Legacy digit shortcuts (0-7, the Tool.allCases order) kept alongside
+        // Legacy digit shortcuts (0-7, the Tool.standardTools order) kept alongside
         // the Miro-style letters shown in the Tools menu.
         toolKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self,
                   event.modifierFlags.isDisjoint(with: [.command, .shift, .option, .control]),
                   let chars = event.charactersIgnoringModifiers,
                   let index = Int(chars),
-                  Tool.allCases.indices.contains(index),
+                  Tool.standardTools.indices.contains(index),
+                  !self.workspace.active.isRemovingBackground,
                   !(NSApp.keyWindow?.firstResponder is NSTextView) else { return event }
-            self.workspace.active.tool = Tool.allCases[index]
+            self.workspace.active.tool = Tool.standardTools[index]
             return nil
         }
 
@@ -215,10 +216,12 @@ struct AppCommands: Commands {
             Divider()
             Button("Open Image…") { ExportService.openPanel(workspace.active) }
                 .keyboardShortcut("o", modifiers: .command)
+                .disabled(workspace.active.isRemovingBackground)
             // ⇧⌘V kept as an explicit alias; plain ⌘V is handled by the key
             // monitor in AppDelegate so it still reaches inline text editors.
             Button("Paste Image") { ExportService.confirmAndPasteImage(workspace.active) }
                 .keyboardShortcut("v", modifiers: [.command, .shift])
+                .disabled(workspace.active.isRemovingBackground)
         }
         CommandGroup(replacing: .saveItem) {
             // Replacing .saveItem removes the system Close item with it, so
@@ -278,13 +281,23 @@ struct AppCommands: Commands {
             // Unmodified letter equivalents would steal typing from the inline
             // text editor, so disable them while it is active. The legacy 0-7
             // digit shortcuts are handled by the key monitor in AppDelegate.
-            ForEach(Tool.allCases) { tool in
+            ForEach(Tool.standardTools) { tool in
                 Button(tool.label) { workspace.active.tool = tool }
                     .keyboardShortcut(KeyEquivalent(tool.shortcutKey), modifiers: [])
-                    .disabled(workspace.active.isEditingText)
+                    .disabled(workspace.active.isEditingText || workspace.active.isRemovingBackground)
             }
             Divider()
-            Toggle("Show Lab (Experimental)", isOn: $showsLab)
+            Toggle("Show Lab (Experimental)", isOn: Binding(
+                get: { showsLab },
+                set: { enabled in
+                    showsLab = enabled
+                    if !enabled {
+                        for tab in workspace.tabs where tab.tool == .backgroundTransparency {
+                            tab.tool = .select
+                        }
+                    }
+                }
+            ))
         }
     }
 }

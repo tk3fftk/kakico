@@ -43,11 +43,6 @@ enum ShadowReferenceRenderer {
         ctx.scaleBy(x: 1, y: -1)
         ctx.translateBy(x: -out.origin.x, y: -out.origin.y)
 
-        if bounds == .expandToFit {
-            setFill(ctx, .white)
-            ctx.fill(out)
-        }
-
         draw(doc, baseImage: baseImage, in: ctx)
         return ctx.makeImage()
     }

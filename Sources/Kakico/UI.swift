@@ -187,6 +187,12 @@ private struct CanvasPane: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8)))
             }
         }
+        .disabled(controller.isRemovingBackground)
+        .overlay {
+            if controller.isRemovingBackground {
+                ProgressView("Removing background…").padding().miroFloatingPanel()
+            }
+        }
         .animation(.easeOut(duration: 0.12), value: controller.document?.crop != nil)
         .animation(.easeOut(duration: 0.18), value: controller.toastMessage)
     }
@@ -286,7 +292,41 @@ struct ToolPalette: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             palette
-            if showsColorPresets {
+            if controller.tool == .backgroundTransparency {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Image(systemName: Tool.backgroundTransparency.symbol)
+                            .font(.subheadline)
+                            .foregroundStyle(MiroTheme.textSecondary(scheme))
+                        Text(Tool.backgroundTransparency.label)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Color tolerance")
+                                .foregroundStyle(MiroTheme.textSecondary(scheme))
+                            Spacer()
+                            Text("\(Int(controller.colorTolerance.rounded()))")
+                                .monospacedDigit()
+                        }
+                        .font(.caption)
+                        MiroSlider(
+                            value: Binding(
+                                get: { CGFloat(controller.colorTolerance) },
+                                set: { controller.colorTolerance = Double($0) }
+                            ),
+                            range: 0...255,
+                            onEditingChanged: { _ in },
+                            width: 164
+                        )
+                        .accessibilityLabel("Color tolerance")
+                    }
+                }
+                .frame(width: 164)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .miroFloatingPanel()
+            } else if showsColorPresets {
                 ColorPresetPanel(controller: controller)
                     .miroFloatingPanel()
                     .transition(.scale(scale: 0.95, anchor: .leading).combined(with: .opacity))
@@ -296,10 +336,8 @@ struct ToolPalette: View {
     }
 
     private var palette: some View {
-        let editsPixelate = controller.sliderEditsPixelateAmount
-        let sliderSymbol = editsPixelate ? Tool.pixelate.symbol : "lineweight"
-        return VStack(spacing: 4) {
-            ForEach(Tool.allCases) { tool in
+        VStack(spacing: 4) {
+            ForEach(Tool.standardTools) { tool in
                 Button {
                     if reduceMotion {
                         controller.tool = tool
@@ -319,45 +357,54 @@ struct ToolPalette: View {
                 .keyboardShortcut(.none)
             }
 
-            paletteDivider(width: 28, verticalPadding: 4)
-
-            Button {
-                showsColorPresets.toggle()
-            } label: {
-                RoundedRectangle(cornerRadius: 7)
-                    .fill(Color(controller.strokeColor))
-                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.miroDivider, lineWidth: 1))
-                    .frame(width: 22, height: 22)
-                    .frame(width: 40, height: 40)
-                    .contentShape(.rect(cornerRadius: 11))
-            }
-            .buttonStyle(MiroTileButtonStyle())
-            .help("Stroke color")
-
-            Button {
-                showsStrokeWidth.toggle()
-            } label: {
-                tileIcon(sliderSymbol, tint: MiroTheme.textSecondary(scheme))
-            }
-            .buttonStyle(MiroTileButtonStyle())
-            .help(editsPixelate ? "Pixel size" : "Stroke width")
-            .popover(isPresented: $showsStrokeWidth, arrowEdge: .trailing) {
-                HStack(spacing: 8) {
-                    Image(systemName: sliderSymbol)
-                        .foregroundStyle(MiroTheme.textSecondary(scheme))
-                    MiroSlider(
-                        value: editsPixelate ? $controller.pixelateAmount : $controller.strokeWidth,
-                        range: editsPixelate ? RedactionElement.amountRange : DefaultStrokeWidth.range,
-                        onEditingChanged: { editing in
-                            if editing { controller.beginInteraction() } else { controller.commitInteraction() }
-                        },
-                        width: 140
-                    )
-                }
-                .padding(12)
+            if controller.tool != .backgroundTransparency {
+                strokeControls
             }
         }
         .miroFloatingPanel()
+    }
+
+    @ViewBuilder
+    private var strokeControls: some View {
+        let editsPixelate = controller.sliderEditsPixelateAmount
+        let sliderSymbol = editsPixelate ? Tool.pixelate.symbol : "lineweight"
+        paletteDivider(width: 28, verticalPadding: 4)
+
+        Button {
+            showsColorPresets.toggle()
+        } label: {
+            RoundedRectangle(cornerRadius: 7)
+                .fill(Color(controller.strokeColor))
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.miroDivider, lineWidth: 1))
+                .frame(width: 22, height: 22)
+                .frame(width: 40, height: 40)
+                .contentShape(.rect(cornerRadius: 11))
+        }
+        .buttonStyle(MiroTileButtonStyle())
+        .help("Stroke color")
+
+        Button {
+            showsStrokeWidth.toggle()
+        } label: {
+            tileIcon(sliderSymbol, tint: MiroTheme.textSecondary(scheme))
+        }
+        .buttonStyle(MiroTileButtonStyle())
+        .help(editsPixelate ? "Pixel size" : "Stroke width")
+        .popover(isPresented: $showsStrokeWidth, arrowEdge: .trailing) {
+            HStack(spacing: 8) {
+                Image(systemName: sliderSymbol)
+                    .foregroundStyle(MiroTheme.textSecondary(scheme))
+                MiroSlider(
+                    value: editsPixelate ? $controller.pixelateAmount : $controller.strokeWidth,
+                    range: editsPixelate ? RedactionElement.amountRange : DefaultStrokeWidth.range,
+                    onEditingChanged: { editing in
+                        if editing { controller.beginInteraction() } else { controller.commitInteraction() }
+                    },
+                    width: 140
+                )
+            }
+            .padding(12)
+        }
     }
 }
 

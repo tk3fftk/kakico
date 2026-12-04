@@ -21,7 +21,7 @@ enum ExportService {
         return Renderer.encode(cg, as: .png)
     }
 
-    static func copyToClipboard(_ controller: CanvasController) {
+    static func copyToClipboard(_ controller: CanvasController, pasteboard pb: NSPasteboard = .general) {
         guard let cg = flatten(controller) else { NSSound.beep(); return }
         // Write concrete PNG + TIFF bytes instead of an NSImage promise:
         // promised data can resolve late (or not at all for clipboard
@@ -32,7 +32,6 @@ enum ExportService {
               let tiff = rep.tiffRepresentation else {
             NSSound.beep(); return
         }
-        let pb = NSPasteboard.general
         pb.clearContents()
         pb.declareTypes([.png, .tiff], owner: nil)
         guard pb.setData(png, forType: .png), pb.setData(tiff, forType: .tiff) else {
@@ -123,6 +122,7 @@ enum ExportService {
     /// document is already open. Returns true if a new image was loaded.
     @discardableResult
     static func confirmAndPasteImage(_ controller: CanvasController) -> Bool {
+        guard !controller.isRemovingBackground else { return false }
         let pb = NSPasteboard.general
         guard pb.canReadObject(forClasses: [NSImage.self], options: nil) else {
             NSSound.beep()
