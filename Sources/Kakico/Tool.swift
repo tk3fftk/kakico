@@ -26,7 +26,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .text: return "Text"
         case .pixelate: return "Pixelate"
         case .crop: return "Crop"
-        case .backgroundTransparency: return "Remove Background Color"
+        case .backgroundTransparency: return "Remove Background"
         }
     }
 
