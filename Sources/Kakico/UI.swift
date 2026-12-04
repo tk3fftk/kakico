@@ -468,7 +468,7 @@ struct ActionBar: View {
         HStack(spacing: 4) {
             DragOutWell(controller: controller)
                 .frame(width: 36, height: 36)
-                .help("Drag out using the selected copy format")
+                .help("Drag out as PNG (Automatic) or the selected copy format")
 
             // Copy confirmation comes from the shared toast that
             // copyToClipboard flashes (it also covers ⌘C, which has no button).

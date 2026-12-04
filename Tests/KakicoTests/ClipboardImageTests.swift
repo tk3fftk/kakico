@@ -1,3 +1,4 @@
+import AnnotationRender
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -46,7 +47,36 @@ final class ClipboardImageTests: XCTestCase {
         XCTAssertNil(clipboard.data(forType: webPType))
         XCTAssertNotNil(clipboard.data(forType: .png))
         XCTAssertNotNil(clipboard.data(forType: .tiff))
+        // Add the 8px WebP alongside the 16,384px PNG/TIFF to verify lossless types take precedence.
         XCTAssertTrue(clipboard.setData(data, forType: webPType))
         XCTAssertEqual(ExportService.clipboardImage(from: clipboard)?.width, 16_384)
+    }
+
+    func testDragExportProviderFormats() throws {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 8, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let image = try XCTUnwrap(context.makeImage())
+        let clipboard = NSPasteboard.withUniqueName()
+        defer { clipboard.releaseGlobally() }
+
+        for format in ClipboardFormat.allCases {
+            let type = format.type ?? .png
+            let data = try XCTUnwrap(Renderer.encode(image, as: type))
+            let ext = try XCTUnwrap(type.preferredFilenameExtension)
+            let provider = DragExportProvider(data: data, fileName: "test.\(ext)", format: format)
+            let types = provider.writableTypes(for: clipboard)
+            let expectedType = NSPasteboard.PasteboardType(type.identifier)
+            XCTAssertTrue(types.contains(expectedType))
+            XCTAssertEqual(provider.pasteboardPropertyList(forType: expectedType) as? Data, data)
+            if format == .automatic {
+                XCTAssertTrue(types.contains(.tiff))
+            } else if format == .tiff {
+                XCTAssertEqual(types.filter { $0 == .tiff }.count, 1)
+            } else {
+                XCTAssertFalse(types.contains(.tiff))
+            }
+        }
     }
 }

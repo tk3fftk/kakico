@@ -27,7 +27,7 @@ final class DragExportProvider: NSFilePromiseProvider {
         var types = super.writableTypes(for: pasteboard)
         if fileURL != nil { types.append(.fileURL) }
         types.append(imageType)
-        if tiff != nil { types.append(.tiff) }
+        if tiff != nil, imageType != .tiff { types.append(.tiff) }
         return types
     }
 
@@ -43,7 +43,8 @@ final class DragExportProvider: NSFilePromiseProvider {
     override func writingOptions(forType type: NSPasteboard.PasteboardType,
                                  pasteboard: NSPasteboard) -> NSPasteboard.WritingOptions {
         switch type {
-        case .fileURL, imageType, .tiff: return []
+        case .fileURL, imageType: return []
+        case .tiff where imageType != .tiff: return []
         default: return super.writingOptions(forType: type, pasteboard: pasteboard)
         }
     }
