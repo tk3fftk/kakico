@@ -5,6 +5,31 @@ import UniformTypeIdentifiers
 import AnnotationModel
 import AnnotationRender
 
+enum ClipboardFormat: String, CaseIterable {
+    case automatic = "Automatic"
+    case png = "PNG"
+    case jpeg = "JPEG"
+    case tiff = "TIFF"
+    case webP = "WebP"
+
+    static let defaultFormat: Self = .png
+    static let preferenceKey = "clipboardFormat"
+
+    static var current: Self {
+        UserDefaults.standard.rawRepresentable(forKey: preferenceKey, default: defaultFormat)
+    }
+
+    var type: UTType? {
+        switch self {
+        case .automatic: nil
+        case .png: .png
+        case .jpeg: .jpeg
+        case .tiff: .tiff
+        case .webP: .webP
+        }
+    }
+}
+
 @MainActor
 enum ExportService {
 
@@ -21,21 +46,23 @@ enum ExportService {
         return Renderer.encode(cg, as: .png)
     }
 
-    static func copyToClipboard(_ controller: CanvasController) {
+    static let webPType = NSPasteboard.PasteboardType(UTType.webP.identifier)
+
+    static func copyToClipboard(_ controller: CanvasController, clipboard: NSPasteboard = .general,
+                                format: ClipboardFormat = .current) {
         guard let cg = flatten(controller) else { NSSound.beep(); return }
-        // Write concrete PNG + TIFF bytes instead of an NSImage promise:
-        // promised data can resolve late (or not at all for clipboard
-        // managers), and PNG-only consumers never see NSImage's TIFF-first
-        // offering. Toast only after both writes actually succeed.
-        let rep = NSBitmapImageRep(cgImage: cg)
-        guard let png = rep.representation(using: .png, properties: [:]),
-              let tiff = rep.tiffRepresentation else {
-            NSSound.beep(); return
+        let item = NSPasteboardItem()
+        let formats: [UTType] = format.type.map { [$0] } ?? [.webP, .png, .tiff]
+        for type in formats {
+            guard let data = Renderer.encode(cg, as: type),
+                  item.setData(data, forType: NSPasteboard.PasteboardType(type.identifier)) else {
+                if format == .automatic && type == .webP { continue }
+                NSSound.beep()
+                return
+            }
         }
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        pb.declareTypes([.png, .tiff], owner: nil)
-        guard pb.setData(png, forType: .png), pb.setData(tiff, forType: .tiff) else {
+        clipboard.clearContents()
+        guard clipboard.writeObjects([item]) else {
             NSSound.beep(); return
         }
         controller.flashToast("Copied to clipboard")
@@ -119,12 +146,21 @@ enum ExportService {
         NSApp?.keyWindow?.makeFirstResponder(nil)
     }
 
+    static func clipboardImage(from clipboard: NSPasteboard) -> CGImage? {
+        for type in [NSPasteboard.PasteboardType.png, .tiff, webPType] {
+            if let data = clipboard.data(forType: type), let image = ImageLoader.cgImage(from: data) {
+                return image
+            }
+        }
+        let images = clipboard.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage]
+        return images?.first?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
     /// Pastes an image from the clipboard, asking for confirmation first when a
     /// document is already open. Returns true if a new image was loaded.
     @discardableResult
     static func confirmAndPasteImage(_ controller: CanvasController) -> Bool {
-        let pb = NSPasteboard.general
-        guard pb.canReadObject(forClasses: [NSImage.self], options: nil) else {
+        guard let image = clipboardImage(from: .general) else {
             NSSound.beep()
             return false
         }
@@ -138,7 +174,8 @@ enum ExportService {
         // Commit inline text editing so the editor doesn't linger over the
         // new document.
         commitPendingTextEditing()
-        return controller.pasteImage()
+        controller.loadImage(image)
+        return true
     }
 
     static func openPanel(_ controller: CanvasController) {

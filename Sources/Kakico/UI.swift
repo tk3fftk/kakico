@@ -1,3 +1,4 @@
+import AnnotationRender
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
@@ -467,7 +468,7 @@ struct ActionBar: View {
         HStack(spacing: 4) {
             DragOutWell(controller: controller)
                 .frame(width: 36, height: 36)
-                .help("Drag out to share as PNG")
+                .help("Drag out as PNG (Automatic) or the selected copy format")
 
             // Copy confirmation comes from the shared toast that
             // copyToClipboard flashes (it also covers ⌘C, which has no button).
@@ -606,12 +607,17 @@ final class DragOutView: NSView, NSDraggingSource {
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard let controller, controller.hasDocument,
-              let data = ExportService.pngData(controller) else { return }
+        guard let controller, let image = ExportService.flatten(controller) else { return }
+        let format = ClipboardFormat.current
+        let type = format.type ?? .png
+        guard let data = Renderer.encode(image, as: type), let ext = type.preferredFilenameExtension else {
+            NSSound.beep()
+            return
+        }
         let base = controller.sourceURL?.deletingPathExtension().lastPathComponent ?? "annotated"
-        let provider = DragExportProvider(data: data, fileName: "\(base).png")
+        let provider = DragExportProvider(data: data, fileName: "\(base).\(ext)", format: format)
         let item = NSDraggingItem(pasteboardWriter: provider)
-        let preview = NSImage(data: data) ?? NSImage()
+        let preview = NSImage(cgImage: image, size: .zero)
         item.setDraggingFrame(bounds, contents: preview)
         beginDraggingSession(with: [item], event: event, source: self)
     }

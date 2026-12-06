@@ -5,33 +5,36 @@ import UniformTypeIdentifiers
 /// Keeps the delegate alive for as long as AppKit retains this promise.
 final class DragExportProvider: NSFilePromiseProvider {
     private let exportDelegate: DragExportDelegate
-    private let png: Data
+    private let imageData: Data
+    private let imageType: NSPasteboard.PasteboardType
     private let tiff: Data?
     private let fileURL: URL?
 
-    init(data: Data, fileName: String, temporaryFiles: DragExportTemporaryFiles = .current) {
-        png = data
-        // Decode the frozen PNG, never the live document, for alternate formats.
-        tiff = Self.tiffData(from: data)
+    init(data: Data, fileName: String, format: ClipboardFormat = .automatic,
+         temporaryFiles: DragExportTemporaryFiles = .current) {
+        let type = format.type ?? .png
+        imageData = data
+        imageType = NSPasteboard.PasteboardType(type.identifier)
+        tiff = format == .automatic ? Self.tiffData(from: data) : nil
         fileURL = temporaryFiles.write(data, fileName: fileName)
         exportDelegate = DragExportDelegate(data: data, fileName: fileName)
         super.init()
-        fileType = UTType.png.identifier
+        fileType = type.identifier
         delegate = exportDelegate
     }
 
     override func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {
         var types = super.writableTypes(for: pasteboard)
         if fileURL != nil { types.append(.fileURL) }
-        types.append(.png)
-        if tiff != nil { types.append(.tiff) }
+        types.append(imageType)
+        if tiff != nil, imageType != .tiff { types.append(.tiff) }
         return types
     }
 
     override func pasteboardPropertyList(forType type: NSPasteboard.PasteboardType) -> Any? {
         switch type {
         case .fileURL: return fileURL?.absoluteString
-        case .png: return png
+        case imageType: return imageData
         case .tiff: return tiff
         default: return super.pasteboardPropertyList(forType: type)
         }
@@ -40,7 +43,8 @@ final class DragExportProvider: NSFilePromiseProvider {
     override func writingOptions(forType type: NSPasteboard.PasteboardType,
                                  pasteboard: NSPasteboard) -> NSPasteboard.WritingOptions {
         switch type {
-        case .fileURL, .png, .tiff: return []
+        case .fileURL, imageType: return []
+        case .tiff where imageType != .tiff: return []
         default: return super.writingOptions(forType: type, pasteboard: pasteboard)
         }
     }
