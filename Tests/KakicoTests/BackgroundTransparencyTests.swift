@@ -1,9 +1,7 @@
 import AppKit
 import ImageIO
-import UniformTypeIdentifiers
 import XCTest
 import AnnotationModel
-import AnnotationRender
 @testable import Kakico
 
 @MainActor
@@ -24,20 +22,6 @@ final class BackgroundTransparencyTests: XCTestCase {
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         return Array(UnsafeBufferPointer(start: context.data!.assumingMemoryBound(to: UInt8.self),
                                          count: image.width * image.height * 4))
-    }
-
-    func testFourConnectedSeedRelativeToleranceAndCorners() throws {
-        let base = try image([100, 120, 121, 100, 80, 79, 100, 121], width: 4)
-        let result = try XCTUnwrap(BackgroundTransparency.remove(from: base, at: .zero, tolerance: 20))
-        let bytes = try rgba(result)
-        XCTAssertEqual(stride(from: 3, to: bytes.count, by: 4).map { bytes[$0] }, [0, 0, 255, 255, 0, 255, 255, 255])
-        for point in [CGPoint.zero, CGPoint(x: -0.1, y: 1), CGPoint(x: 4, y: 0), CGPoint(x: 0, y: 2)] {
-            XCTAssertNil(BackgroundTransparency.remove(from: result, at: point, tolerance: 255))
-        }
-        for point in [CGPoint(x: 3, y: 0), CGPoint(x: 0, y: 1), CGPoint(x: 3, y: 1)] {
-            let cleared = try XCTUnwrap(BackgroundTransparency.remove(from: base, at: point, tolerance: 255))
-            XCTAssertTrue(try rgba(cleared).allSatisfy { $0 == 0 })
-        }
     }
 
     func testZoomedClickAfterCropAndPanRegistersOneImageEdit() async throws {
@@ -86,11 +70,13 @@ final class BackgroundTransparencyTests: XCTestCase {
         defer { board.releaseGlobally() }
         for bounds in [ExportBounds.clipToImage, .expandToFit] {
             controller.exportBounds = bounds
-            let flat = try XCTUnwrap(ExportService.flatten(controller))
-            for type in [UTType.png, .webP, .jpeg] {
-                let data = try XCTUnwrap(Renderer.encode(flat, as: type))
-                let pixel = try firstPixel(data)
-                if type == .jpeg {
+            for format in ExportFormat.allCases {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    .appendingPathExtension(format.filenameExtension)
+                defer { try? FileManager.default.removeItem(at: url) }
+                ExportService.export(controller, to: url, as: format)
+                let pixel = try firstPixel(Data(contentsOf: url))
+                if format == .jpeg {
                     XCTAssertEqual(pixel, [255, 255, 255, 255])
                 } else {
                     XCTAssertEqual(pixel[3], 0)
