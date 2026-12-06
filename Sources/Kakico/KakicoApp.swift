@@ -202,7 +202,7 @@ private class EditMenuFilter: NSObject, NSMenuDelegate {
 }
 
 struct AppCommands: Commands {
-    @AppStorage(ClipboardFormat.preferenceKey) private var clipboardFormat = ClipboardFormat.automatic
+    @AppStorage(ClipboardFormat.preferenceKey) private var clipboardFormat = ClipboardFormat.defaultFormat
     @AppStorage(LabPreferences.visibilityKey) private var showsLab = false
     var workspace: WorkspaceController
 

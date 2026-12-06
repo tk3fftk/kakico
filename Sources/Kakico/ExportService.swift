@@ -12,10 +12,11 @@ enum ClipboardFormat: String, CaseIterable {
     case tiff = "TIFF"
     case webP = "WebP"
 
+    static let defaultFormat: Self = .png
     static let preferenceKey = "clipboardFormat"
 
     static var current: Self {
-        UserDefaults.standard.rawRepresentable(forKey: preferenceKey, default: .automatic)
+        UserDefaults.standard.rawRepresentable(forKey: preferenceKey, default: defaultFormat)
     }
 
     var type: UTType? {

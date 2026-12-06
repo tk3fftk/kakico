@@ -11,7 +11,7 @@ Open or paste an image, mark it up, and export (shortcuts shown in parentheses):
 
 - **Tools:** Arrow (`A`), Line (`L`), Rectangle (`R`), Ellipse (`O`), Text (`T`), Pixelate (`P`), and Crop (`C`).
 - **Editing:** Select/move/resize via handles, Undo (`Cmd+Z`), Redo (`Cmd+Shift+Z`), and Delete.
-- **Output:** Export as PNG, JPEG, or lossy WebP; choose Automatic, PNG, JPEG, TIFF, or WebP under **File → Copy Image Format** for `Cmd+C`, paste WebP images (`Cmd+V`), and drag out in the selected format (PNG for Automatic).
+- **Output:** Export as PNG, JPEG, or lossy WebP; choose PNG (default), Automatic, JPEG, TIFF, or WebP under **File → Copy Image Format** for `Cmd+C`, paste WebP images (`Cmd+V`), and drag out in the selected format (PNG for Automatic).
 - **Tabs:** Open tab (`Cmd+T`) and close tab (`Cmd+W`) and move tab (`Opt+Cmd+←/→`). Edit multiple images in separate tabs without losing active work.
 
 ## Install
