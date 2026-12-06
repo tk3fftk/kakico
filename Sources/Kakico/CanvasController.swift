@@ -191,20 +191,6 @@ final class CanvasController {
         effectiveZoomScale = scale
     }
 
-    /// Loads an image from the general pasteboard, if present.
-    @discardableResult
-    func pasteImage() -> Bool {
-        guard !isRemovingBackground else { return false }
-        let pb = NSPasteboard.general
-        if let objs = pb.readObjects(forClasses: [NSImage.self], options: nil) as? [NSImage],
-           let nsImage = objs.first,
-           let cg = nsImage.cgImage(forProposedRect: nil, context: nil, hints: nil) {
-            load(image: cg, sourceURL: nil)
-            return true
-        }
-        return false
-    }
-
     // MARK: - Undo
 
     /// Capture state at the start of an interaction (e.g. mouseDown).

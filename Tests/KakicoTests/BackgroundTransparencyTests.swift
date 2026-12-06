@@ -96,7 +96,7 @@ final class BackgroundTransparencyTests: XCTestCase {
                     XCTAssertEqual(pixel[3], 0)
                 }
             }
-            ExportService.copyToClipboard(controller, pasteboard: board)
+            ExportService.copyToClipboard(controller, clipboard: board, format: .automatic)
             let drag = DragExportProvider(data: try XCTUnwrap(ExportService.pngData(controller)), fileName: "image.png")
             for type in [NSPasteboard.PasteboardType.png, .tiff] {
                 XCTAssertEqual(try firstPixel(XCTUnwrap(board.data(forType: type)))[3], 0)
