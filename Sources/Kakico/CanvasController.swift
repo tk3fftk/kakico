@@ -16,6 +16,27 @@ final class CanvasController {
     /// conservative — equal-value writes also increment.
     @ObservationIgnored private(set) var documentVersion: Int = 0
     var baseImage: CGImage?
+    var colorTolerance: Double = 20
+    private(set) var isRemovingBackground = false
+
+    func removeBackground(at point: CGPoint) {
+        guard !isRemovingBackground, let image = baseImage, let document,
+              CGRect(origin: .zero, size: document.canvasSize).contains(point) else { return }
+        flushPendingCommit()
+        let tolerance = UInt8(clamping: Int(colorTolerance.rounded()))
+        isRemovingBackground = true
+        Task {
+            defer { isRemovingBackground = false }
+            let result = await Task.detached(priority: .userInitiated) {
+                BackgroundTransparency.remove(from: image, at: point, tolerance: tolerance)
+            }.value
+            guard let result, baseImage === image, self.document == document else { return }
+            undoStack.append(State(document: document, image: image))
+            redoStack.removeAll()
+            baseImage = result
+        }
+    }
+
     var selection: ElementID? {
         didSet { syncToolStateFromSelection() }
     }
@@ -105,12 +126,13 @@ final class CanvasController {
     @ObservationIgnored private var pendingCommitTask: Task<Void, Never>?
 
     var hasDocument: Bool { document != nil }
-    var canUndo: Bool { !undoStack.isEmpty }
-    var canRedo: Bool { !redoStack.isEmpty }
+    var canUndo: Bool { !isRemovingBackground && !undoStack.isEmpty }
+    var canRedo: Bool { !isRemovingBackground && !redoStack.isEmpty }
 
     // MARK: - Loading
 
     func loadImage(at url: URL) {
+        guard !isRemovingBackground else { return }
         guard let image = ImageLoader.cgImage(from: url) else {
             NSSound.beep()
             return
@@ -125,6 +147,7 @@ final class CanvasController {
     /// Loads the first readable image among dropped payloads; beeps if none.
     @discardableResult
     func loadDroppedImage(_ items: [DroppedImage]) -> Bool {
+        guard !isRemovingBackground else { return false }
         for item in items {
             guard let image = item.cgImage else { continue }
             load(image: image, sourceURL: item.sourceURL)
@@ -135,6 +158,7 @@ final class CanvasController {
     }
 
     private func load(image: CGImage, sourceURL: URL?) {
+        guard !isRemovingBackground else { return }
         let size = CGSize(width: image.width, height: image.height)
         let ref: ImageRef
         if let sourceURL { ref = .file(path: sourceURL.path) } else { ref = .pngData(Data()) }
@@ -187,7 +211,7 @@ final class CanvasController {
     /// One-shot mutation with undo registration.
     func perform(_ change: (inout Document) -> Void) {
         flushPendingCommit()
-        guard var doc = document else { return }
+        guard !isRemovingBackground, var doc = document else { return }
         let pre = State(document: doc, image: baseImage)
         change(&doc)
         guard doc != pre.document else { return }
@@ -198,7 +222,7 @@ final class CanvasController {
 
     func undo() {
         flushPendingCommit()
-        guard let pre = undoStack.popLast(), let current = document else { return }
+        guard !isRemovingBackground, let pre = undoStack.popLast(), let current = document else { return }
         redoStack.append(State(document: current, image: baseImage))
         document = pre.document
         baseImage = pre.image
@@ -207,7 +231,7 @@ final class CanvasController {
 
     func redo() {
         flushPendingCommit()
-        guard let next = redoStack.popLast(), let current = document else { return }
+        guard !isRemovingBackground, let next = redoStack.popLast(), let current = document else { return }
         undoStack.append(State(document: current, image: baseImage))
         document = next.document
         baseImage = next.image
@@ -372,7 +396,7 @@ final class CanvasController {
     /// elements into the new origin, and shrinks the canvas. Undoable; the
     /// crop stays non-destructive (re-editable) until this is called.
     func applyCrop() {
-        guard let doc = document, let base = baseImage,
+        guard !isRemovingBackground, let doc = document, let base = baseImage,
               let clamped = doc.integralCrop,
               let croppedBase = base.cropping(to: clamped) else { return }
 

@@ -211,6 +211,29 @@ final class AnnotationRenderTests: XCTestCase {
 
     // MARK: - Export bounds
 
+    func testFourConnectedSeedRelativeToleranceAndCorners() throws {
+        let reds: [UInt8] = [100, 120, 121, 100, 80, 79, 100, 121]
+        let data = Data(reds.flatMap { [$0, 0, 0, 255] })
+        let base = try XCTUnwrap(CGImage(width: 4, height: 2, bitsPerComponent: 8, bitsPerPixel: 32,
+                                         bytesPerRow: 16, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                         bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                         provider: CGDataProvider(data: data as CFData)!, decode: nil,
+                                         shouldInterpolate: false, intent: .defaultIntent))
+        let result = try XCTUnwrap(BackgroundTransparency.remove(from: base, at: .zero, tolerance: 20))
+        let alphas = reds.indices.map { samplePixel(result, x: $0 % 4, y: $0 / 4).a }
+        XCTAssertEqual(alphas, [0, 0, 255, 255, 0, 255, 255, 255])
+        for point in [CGPoint.zero, CGPoint(x: -0.1, y: 1), CGPoint(x: 4, y: 0), CGPoint(x: 0, y: 2)] {
+            XCTAssertNil(BackgroundTransparency.remove(from: result, at: point, tolerance: 255))
+        }
+        for point in [CGPoint(x: 3, y: 0), CGPoint(x: 0, y: 1), CGPoint(x: 3, y: 1)] {
+            let cleared = try XCTUnwrap(BackgroundTransparency.remove(from: base, at: point, tolerance: 255))
+            for index in reds.indices {
+                let pixel = samplePixel(cleared, x: index % 4, y: index / 4)
+                XCTAssertEqual([pixel.r, pixel.g, pixel.b, pixel.a], [0, 0, 0, 0])
+            }
+        }
+    }
+
     func testFlattenExpandToFitExpandsCanvas() {
         let base = solidImage(CGSize(width: 50, height: 50), color: (0, 0, 1))
         var doc = Document(baseImage: .pngData(Data()), canvasSize: CGSize(width: 50, height: 50))
@@ -220,16 +243,14 @@ final class AnnotationRenderTests: XCTestCase {
         XCTAssertGreaterThan(out.width, 50)
     }
 
-    func testFlattenExpandToFitFillsWhiteBackground() {
+    func testFlattenExpandToFitPreservesTransparency() {
         let base = solidImage(CGSize(width: 50, height: 50), color: (0, 0, 1))
         var doc = Document(baseImage: .pngData(Data()), canvasSize: CGSize(width: 50, height: 50))
         doc.add(.arrow(SegmentElement(start: CGPoint(x: 40, y: 25),
                                       end: CGPoint(x: 100, y: 25), width: 6)))
         let out = Renderer.flatten(doc, baseImage: base, scale: 1, bounds: .expandToFit)!
         let px = samplePixel(out, x: out.width - 1, y: 1)
-        XCTAssertGreaterThan(px.r, 240)
-        XCTAssertGreaterThan(px.g, 240)
-        XCTAssertGreaterThan(px.b, 240)
+        XCTAssertEqual(px.a, 0)
     }
 
     func testFlattenClipToImagePreservesSize() {
@@ -323,7 +344,7 @@ final class AnnotationRenderTests: XCTestCase {
         return ctx.makeImage()!
     }
 
-    private func samplePixel(_ image: CGImage, x: Int, y: Int) -> (r: Int, g: Int, b: Int) {
+    private func samplePixel(_ image: CGImage, x: Int, y: Int) -> (r: Int, g: Int, b: Int, a: Int) {
         let w = image.width, h = image.height
         var buf = [UInt8](repeating: 0, count: w * h * 4)
         let cs = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -332,7 +353,7 @@ final class AnnotationRenderTests: XCTestCase {
                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         let i = (y * w + x) * 4
-        return (Int(buf[i]), Int(buf[i + 1]), Int(buf[i + 2]))
+        return (Int(buf[i]), Int(buf[i + 1]), Int(buf[i + 2]), Int(buf[i + 3]))
     }
 
     private func pixelHash(_ image: CGImage) -> Int {

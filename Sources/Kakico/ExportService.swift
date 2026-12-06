@@ -160,6 +160,7 @@ enum ExportService {
     /// document is already open. Returns true if a new image was loaded.
     @discardableResult
     static func confirmAndPasteImage(_ controller: CanvasController) -> Bool {
+        guard !controller.isRemovingBackground else { return false }
         guard let image = clipboardImage(from: .general) else {
             NSSound.beep()
             return false

@@ -69,6 +69,14 @@ final class CanvasNSView: NSView {
     /// plus an O(n) canvas-rect scan) a second time.
     private var reconciledInfo: DisplayInfo?
     private let rasterCache = Renderer.CanvasCache()
+    private static let checkerboard = NSColor(patternImage: NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+        NSColor.white.setFill()
+        rect.fill()
+        NSColor(white: 0.83, alpha: 1).setFill()
+        CGRect(x: 0, y: 0, width: 8, height: 8).fill()
+        CGRect(x: 8, y: 8, width: 8, height: 8).fill()
+        return true
+    })
     private var flattened: CGImage?
     // Cache key for `flattened`: re-render only when the content it shows
     // (document sans crop + base image) actually changes, not on every redraw.
@@ -274,6 +282,8 @@ final class CanvasNSView: NSView {
         let imageRect = flattenedKey.map { info.viewRect(forModelRect: $0.outputRect(for: exportBounds)) }
             ?? info.rect
         if let img = flattened {
+            Self.checkerboard.setFill()
+            imageRect.fill()
             ctx.interpolationQuality = .high
             ctx.draw(img, in: imageRect)
         }
@@ -376,10 +386,14 @@ final class CanvasNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         commitTextEditing()
-        guard let controller, controller.document != nil else { return }
+        guard let controller, controller.document != nil, !controller.isRemovingBackground else { return }
         let info = displayInfo
         let viewPoint = convert(event.locationInWindow, from: nil)
         let p = info.viewToModel(viewPoint)
+        if controller.tool == .backgroundTransparency {
+            controller.removeBackground(at: p)
+            return
+        }
         controller.beginInteraction()
 
         // Double-click a text element (in any tool) to edit it.
@@ -602,6 +616,7 @@ final class CanvasNSView: NSView {
 
     override func keyDown(with event: NSEvent) {
         guard let controller else { return super.keyDown(with: event) }
+        guard !controller.isRemovingBackground else { return }
         switch event.keyCode {
         case 51, 117: // delete / forward-delete
             controller.deleteSelection()

@@ -74,11 +74,6 @@ public enum Renderer {
         ctx.scaleBy(x: 1, y: -1)
         ctx.translateBy(x: -out.origin.x, y: -out.origin.y)
 
-        if bounds == .expandToFit {
-            setFill(ctx, .white)
-            ctx.fill(out)
-        }
-
         draw(doc, baseImage: baseImage, in: ctx)
         return ctx.makeImage()
     }
@@ -192,9 +187,8 @@ public enum Renderer {
             guard let lower, let upper, let ctx = context(for: output) else {
                 return renderWithoutCache(doc, baseImage: baseImage, bounds: bounds)
             }
-            if bounds == .expandToFit { Renderer.setFill(ctx, .white); ctx.fill(output) }
             if let image = lower.image {
-                if bounds == .clipToImage { ctx.setBlendMode(.copy) }
+                ctx.setBlendMode(.copy)
                 Renderer.drawImage(image, in: lower.rect, ctx: ctx)
                 ctx.setBlendMode(.normal)
             }
@@ -215,7 +209,8 @@ public enum Renderer {
         guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
             return nil
         }
-        let props: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: quality]
+        var props: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: quality]
+        if type == .jpeg { props[kCGImageDestinationBackgroundColor] = CGColor(gray: 1, alpha: 1) }
         CGImageDestinationAddImage(dest, image, props as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { return nil }
         return data as Data
