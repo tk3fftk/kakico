@@ -224,10 +224,9 @@ on-disk `.kakico` JSON shape is unchanged — a legacy-fixture decode test guard
   pinch, and two-finger scroll panning when the zoomed image overflows. Zoom state is
   transient view state on `CanvasController` (outside the undo stack) and resets to
   fit on image load.
-- **Copy image on plain ⌘C** when no annotation is selected and no text editor is
-  focused (same key-monitor pattern as ⌘V); writes concrete PNG + TIFF bytes to the
-  pasteboard (not an `NSImage` promise) and confirms with a bottom-center toast.
-  ⇧⌘C stays as the File-menu item.
+- **Copy image on plain ⌘C** copies the flattened document in the format selected
+  under File ▸ Copy Image Format, including when an annotation is selected. Focused
+  text editors handle ⌘C themselves. ⇧⌘C stays as the File-menu item.
 - **Discard confirmation on every exit path.** ⌘Q, ⌘W, and the red close button all
   show the same "unsaved annotations will be lost" alert *before* the window closes:
   a `windowShouldClose` proxy wraps SwiftUI's window delegate (installed idempotently
