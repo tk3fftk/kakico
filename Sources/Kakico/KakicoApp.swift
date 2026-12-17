@@ -72,6 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Task {
+            await ClipboardExportFiles.shared.clean(protecting: ExportService.currentFile(on: .general))
+        }
+
         // SwiftUI's bridged Edit ▸ Paste item swallows ⌘V without dispatching
         // paste: down the AppKit responder chain, so intercept the key event
         // before menu dispatch instead.
@@ -80,9 +84,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
 
+        // Plain ⌘C copies the flattened image when nothing is selected; it
+        // passes through while an annotation is selected, so future element
+        // copy keeps working.
         copyKeyMonitor = commandKeyMonitor(for: "c") { [workspace] in
             let controller = workspace.active
-            guard controller.hasDocument else { return false }
+            guard controller.hasDocument, controller.selection == nil else { return false }
             ExportService.copyToClipboard(controller)
             return true
         }
