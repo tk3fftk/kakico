@@ -48,9 +48,21 @@ enum ExportService {
 
     static let webPType = NSPasteboard.PasteboardType(UTType.webP.identifier)
 
+    private static var pendingCopies: [NSPasteboard.Name: Task<Void, Never>] = [:]
+
+    static func currentFile(on board: NSPasteboard) -> URL? {
+        guard board.types?.contains(webPType) == true,
+              let value = board.string(forType: .fileURL) else { return nil }
+        return URL(string: value)
+    }
+
+    @discardableResult
     static func copyToClipboard(_ controller: CanvasController, clipboard: NSPasteboard = .general,
-                                format: ClipboardFormat = .current) {
-        guard let cg = flatten(controller) else { NSSound.beep(); return }
+                                format: ClipboardFormat = .current,
+                                files: ClipboardExportFiles = .shared) -> Task<Void, Never>? {
+        pendingCopies.removeValue(forKey: clipboard.name)?.cancel()
+        let revision = clipboard.changeCount
+        guard let cg = flatten(controller) else { NSSound.beep(); return nil }
         let item = NSPasteboardItem()
         let formats: [UTType] = format.type.map { [$0] } ?? [.webP, .png, .tiff]
         for type in formats {
@@ -58,9 +70,28 @@ enum ExportService {
                   item.setData(data, forType: NSPasteboard.PasteboardType(type.identifier)) else {
                 if format == .automatic && type == .webP { continue }
                 NSSound.beep()
-                return
+                return nil
+            }
+            if format == .webP {
+                let base = controller.sourceURL?.deletingPathExtension().lastPathComponent ?? "annotated"
+                let task = Task { @MainActor in
+                    guard !Task.isCancelled else { return }
+                    let url = await files.write(data, named: "\(base).webp", protecting: currentFile(on: clipboard))
+                    guard !Task.isCancelled else { return }
+                    pendingCopies[clipboard.name] = nil
+                    guard clipboard.changeCount == revision else { return }
+                    if let url { item.setString(url.absoluteString, forType: .fileURL) }
+                    publish(item, to: clipboard, controller: controller)
+                }
+                pendingCopies[clipboard.name] = task
+                return task
             }
         }
+        publish(item, to: clipboard, controller: controller)
+        return nil
+    }
+
+    private static func publish(_ item: NSPasteboardItem, to clipboard: NSPasteboard, controller: CanvasController) {
         clipboard.clearContents()
         guard clipboard.writeObjects([item]) else {
             NSSound.beep(); return

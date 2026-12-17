@@ -77,17 +77,7 @@ struct DragExportTemporaryFiles: Sendable {
 
     func write(_ data: Data, fileName: String, now: Date = Date()) -> URL? {
         removeExpiredSessions(now: now)
-        let directory = root.appendingPathComponent(sessionID.uuidString, isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let url = directory.appendingPathComponent((fileName as NSString).lastPathComponent)
-            try data.write(to: url, options: .atomic)
-            return url
-        } catch {
-            try? FileManager.default.removeItem(at: directory)
-            return nil
-        }
+        return writeExportFile(data, named: fileName, in: root.appendingPathComponent(sessionID.uuidString))
     }
 
     func removeExpiredSessions(now: Date) {
@@ -139,5 +129,18 @@ private final class DragExportDelegate: NSObject, NSFilePromiseProviderDelegate,
     // SDK's MainActor annotation. Keep the Objective-C entry point nonisolated.
     nonisolated func operationQueue(for filePromiseProvider: NSFilePromiseProvider) -> OperationQueue {
         ioQueue
+    }
+}
+
+func writeExportFile(_ data: Data, named fileName: String, in root: URL) -> URL? {
+    let directory = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    do {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent((fileName as NSString).lastPathComponent)
+        try data.write(to: url, options: .atomic)
+        return url
+    } catch {
+        try? FileManager.default.removeItem(at: directory)
+        return nil
     }
 }
