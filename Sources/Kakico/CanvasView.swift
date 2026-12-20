@@ -5,6 +5,12 @@ import AnnotationModel
 import AnnotationRender
 
 private class MinimalTextView: NSTextView {
+    // IME composition can update the string without sending textDidChange.
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        (delegate as? CanvasNSView)?.syncTextEditorFrame()
+    }
+
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
         menu.items.removeAll { item in
@@ -685,6 +691,9 @@ extension CanvasNSView: NSTextViewDelegate {
 
         let info = displayInfo
         let tv = MinimalTextView(frame: textEditorFrame(forModelRect: element.boundingBox()))
+        tv.isVerticallyResizable = false
+        tv.minSize = .zero
+        tv.textContainer?.lineFragmentPadding = 0
         tv.string = text.string
         tv.font = nsFont(for: text.font, scale: info.scale)
         tv.textColor = nsColor(text.color)
@@ -697,6 +706,7 @@ extension CanvasNSView: NSTextViewDelegate {
         textEditor = tv
         editingTextID = id
         controller.editingCanvas = self
+        syncTextEditorFrame()
     }
 
     /// Re-anchors the inline editor after the display mapping moved under it
@@ -706,8 +716,9 @@ extension CanvasNSView: NSTextViewDelegate {
         guard let tv = textEditor, let id = editingTextID,
               let element = controller?.document?.elements.first(where: { $0.id == id }),
               case .text(var t) = element else { return }
+        let unchanged = t.string == tv.string && !t.string.isEmpty
         t.string = tv.string
-        let size = Renderer.suggestedSize(for: t)
+        let size = unchanged ? t.size : Renderer.editingSize(for: t)
         let newFrame = textEditorFrame(forModelRect: CGRect(origin: t.origin, size: size))
         if tv.frame != newFrame { tv.frame = newFrame }
     }
@@ -737,9 +748,9 @@ extension CanvasNSView: NSTextViewDelegate {
         } else {
             controller.perform { doc in
                 doc.mutate(id) { annotation in
-                    if case .text(var t) = annotation {
+                    if case .text(var t) = annotation, t.string != newString {
                         t.string = newString
-                        t.size = Renderer.suggestedSize(for: t)
+                        t.size = Renderer.editingSize(for: t)
                         annotation = .text(t)
                     }
                 }
