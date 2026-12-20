@@ -16,6 +16,69 @@ final class AnnotationRenderTests: XCTestCase {
         return ctx.makeImage()!
     }
 
+    func testThinOutlineAtCanvasEdgeAndPartialOpacity() throws {
+        var doc = Document(baseImage: .pngData(Data()), canvasSize: CGSize(width: 80, height: 40))
+        let color = RGBAColor(r: 1, g: 1, b: 1, a: 0.5)
+        let line = SegmentElement(start: CGPoint(x: 0, y: 1), end: CGPoint(x: 80, y: 1),
+                                  color: color, width: 2, hasOutline: true)
+        doc.add(.line(line))
+        let base = solidImage(doc.canvasSize, color: (1, 0, 0))
+        for scale: CGFloat in [1, 2] {
+            let image = try XCTUnwrap(Renderer.flatten(doc, baseImage: base, scale: scale))
+            let ink = samplePixel(image, x: 40, y: 0)
+            let edge = samplePixel(image, x: 40, y: Int(2 * scale))
+            XCTAssertGreaterThan(ink.r, 200)
+            XCTAssertEqual(ink.g, 128, accuracy: 2)
+            XCTAssertLessThan(edge.r, 140)
+            XCTAssertGreaterThan(edge.r, 75)
+            XCTAssertEqual(edge.g, 0)
+        }
+    }
+
+    func testOutlinedShapesPreserveInkAndAddWhiteEdges() throws {
+        let size = CGSize(width: 160, height: 120)
+        let base = solidImage(size, color: (0, 0, 0))
+        let segment = SegmentElement(start: CGPoint(x: 20, y: 60), end: CGPoint(x: 140, y: 60), width: 12)
+        let shape = ShapeElement(rect: CGRect(x: 30, y: 30, width: 100, height: 60), width: 12)
+        for var annotation in [Annotation.line(segment), .arrow(segment), .rectangle(shape), .ellipse(shape)] {
+            var doc = Document(baseImage: .pngData(Data()), canvasSize: size)
+            doc.add(annotation)
+            let plain = try XCTUnwrap(Renderer.flatten(doc, baseImage: base))
+            annotation.outlineEnabled = true
+            doc.elements[0] = annotation
+            let image = try XCTUnwrap(Renderer.flatten(doc, baseImage: base))
+            let edge = shape.id == annotation.id ? 22 : 52
+            let y: Int
+            if case .arrow = annotation { y = 54 } else { y = edge }
+            XCTAssertLessThan(samplePixel(plain, x: 80, y: y).g, 100)
+            XCTAssertGreaterThan(samplePixel(image, x: 80, y: y).g, 200)
+            let center = samplePixel(image, x: 80, y: shape.id == annotation.id ? 30 : 60)
+            XCTAssertGreaterThan(center.r, 200)
+            XCTAssertLessThan(center.g, 100)
+        }
+    }
+
+    func testTextOutlineColorsAndLayout() throws {
+        for color in [RGBAColor.blue, .pink, .red, .black] {
+            XCTAssertEqual(TextEffects(color: color, pointSize: 40).outline, .white)
+        }
+        for color in [RGBAColor.white, .yellow] {
+            XCTAssertEqual(TextEffects(color: color, pointSize: 40).outline, .black)
+        }
+        let size = CGSize(width: 240, height: 180)
+        let base = solidImage(size, color: (0.5, 0.5, 0.5))
+        var doc = Document(baseImage: .pngData(Data()), canvasSize: size)
+        var text = TextElement(origin: CGPoint(x: 20, y: 20), string: "あいう\nABC", font: FontSpec(pointSize: 40), color: .blue)
+        text.size = Renderer.suggestedSize(for: text)
+        doc.add(.text(text))
+        let plain = try XCTUnwrap(Renderer.flatten(doc, baseImage: base))
+        text.hasOutlineAndShadow = true
+        XCTAssertEqual(Renderer.suggestedSize(for: text), text.size)
+        doc.elements[0] = .text(text)
+        let decorated = try XCTUnwrap(Renderer.flatten(doc, baseImage: base))
+        XCTAssertNotEqual(pixelHash(plain), pixelHash(decorated))
+    }
+
     func testFlattenProducesFullCanvasImage() {
         let base = solidImage(CGSize(width: 100, height: 80), color: (0, 0, 1))
         let doc = Document(baseImage: .pngData(Data()), canvasSize: CGSize(width: 100, height: 80))

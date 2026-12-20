@@ -4,6 +4,25 @@ import CoreGraphics
 
 final class AnnotationModelTests: XCTestCase {
 
+    func testShapeOutlineCompatibility() throws {
+        func check<T: Codable & Equatable>(_ value: T, legacy: T) throws {
+            let data = try JSONEncoder().encode(value)
+            XCTAssertEqual(try JSONDecoder().decode(T.self, from: data), value)
+            var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            json.removeValue(forKey: "hasOutline")
+            let old = try JSONSerialization.data(withJSONObject: json)
+            XCTAssertEqual(try JSONDecoder().decode(T.self, from: old), legacy)
+        }
+        var line = SegmentElement(start: .zero, end: CGPoint(x: 20, y: 30))
+        let oldLine = line
+        line.hasOutline = true
+        try check(line, legacy: oldLine)
+        var shape = ShapeElement(rect: .zero, fill: .yellow)
+        let oldShape = shape
+        shape.hasOutline = true
+        try check(shape, legacy: oldShape)
+    }
+
     func testDistanceToSegment() {
         let d = GeometryMath.distance(from: CGPoint(x: 5, y: 5),
                                       toSegment: CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 0))
@@ -93,6 +112,16 @@ final class AnnotationModelTests: XCTestCase {
         XCTAssertEqual(arrow.id, line.id)
         XCTAssertEqual(arrow.boundingBox(), line.boundingBox())
         XCTAssertEqual(arrow.handles(), line.handles())
+    }
+
+    func testLegacyTextEffects() throws {
+        let text = TextElement(origin: .zero, hasOutlineAndShadow: true)
+        let data = try JSONEncoder().encode(text)
+        XCTAssertEqual(try JSONDecoder().decode(TextElement.self, from: data), text)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json.removeValue(forKey: "hasOutlineAndShadow")
+        let legacy = try JSONSerialization.data(withJSONObject: json)
+        XCTAssertFalse(try JSONDecoder().decode(TextElement.self, from: legacy).hasOutlineAndShadow)
     }
 
     func testTextElementCodableKeepsOriginAndSize() throws {

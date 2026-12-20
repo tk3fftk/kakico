@@ -27,6 +27,85 @@ final class TextResizeGestureTests: XCTestCase {
         return (window, view, editor, controller)
     }
 
+    func testOutlineGroupsAndSelection() throws {
+        let controller = CanvasController()
+        controller.document = Document(baseImage: .pngData(Data()), canvasSize: CGSize(width: 300, height: 300))
+        controller.tool = .arrow
+        XCTAssertFalse(controller.outlineEnabled)
+        controller.toggleOutline()
+        for tool in [Tool.line, .rectangle, .ellipse, .arrow] {
+            controller.tool = tool
+            XCTAssertTrue(controller.outlineEnabled)
+        }
+        controller.tool = .text
+        XCTAssertTrue(controller.outlineEnabled)
+        controller.toggleOutline()
+        XCTAssertFalse(controller.outlineEnabled)
+        controller.tool = .rectangle
+        XCTAssertTrue(controller.outlineEnabled)
+        XCTAssertFalse(CanvasController().shapeOutlineEnabled)
+        let shape = ShapeElement(rect: CGRect(x: 10, y: 10, width: 100, height: 80))
+        controller.document?.add(.ellipse(shape))
+        controller.tool = .select
+        controller.selection = shape.id
+        XCTAssertFalse(controller.outlineEnabled)
+        controller.toggleOutline()
+        XCTAssertEqual(controller.document?.elements.first?.outlineEnabled, true)
+        controller.undo()
+        XCTAssertFalse(controller.outlineEnabled)
+        controller.redo()
+        XCTAssertTrue(controller.outlineEnabled)
+        controller.tool = .pixelate
+        XCTAssertNil(controller.outlineTarget)
+        controller.toggleOutline()
+        XCTAssertTrue(controller.shapeOutlineEnabled)
+        XCTAssertFalse(controller.textEffectsEnabled)
+    }
+
+    func testEditorDrawsWhiteOutlineOnlyWhenEnabled() throws {
+        let (window, _, editor, controller) = try makeEditor()
+        defer { window.contentView = nil }
+        editor.insertText("あA", replacementRange: NSRange(location: 0, length: 0))
+        func whitePixels() throws -> Int {
+            let bitmap = try XCTUnwrap(editor.bitmapImageRepForCachingDisplay(in: editor.bounds))
+            editor.cacheDisplay(in: editor.bounds, to: bitmap)
+            var count = 0
+            for y in 0..<bitmap.pixelsHigh {
+                for x in 0..<bitmap.pixelsWide {
+                    if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                       min(color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent) > 0.9 {
+                        count += 1
+                    }
+                }
+            }
+            return count
+        }
+        let outlined = try whitePixels()
+        controller.toggleOutline()
+        XCTAssertGreaterThan(outlined, try whitePixels() + 100)
+    }
+
+    func testTextEffectsPreserveCompositionAndUndo() throws {
+        let (window, _, editor, controller) = try makeEditor()
+        defer { window.contentView = nil }
+        XCTAssertTrue(controller.textEffectsEnabled)
+        editor.setMarkedText("あ", selectedRange: NSRange(location: 1, length: 0),
+                             replacementRange: NSRange(location: NSNotFound, length: 0))
+        let frame = editor.frame
+        let caret = editor.selectedRange()
+        controller.toggleOutline()
+        XCTAssertFalse(controller.textEffectsEnabled)
+        XCTAssertTrue(CanvasController().textEffectsEnabled)
+        XCTAssertTrue(editor.hasMarkedText())
+        XCTAssertEqual(editor.selectedRange(), caret)
+        XCTAssertEqual(editor.frame, frame)
+        XCTAssertTrue(window.firstResponder === editor)
+        controller.undo()
+        XCTAssertTrue(controller.textEffectsEnabled)
+        controller.redo()
+        XCTAssertFalse(controller.textEffectsEnabled)
+    }
+
     func testMarkedTextExpandsBeforeConfirmation() throws {
         let (window, _, editor, controller) = try makeEditor()
         defer { window.contentView = nil }
@@ -58,12 +137,13 @@ final class TextResizeGestureTests: XCTestCase {
         XCTAssertGreaterThan(multiline.height, single.height)
         XCTAssertEqual(multiline.width, single.width)
         XCTAssertEqual(multiline.maxY, initial.maxY)
+        let inset = editor.textContainerInset
         view.commitTextEditing()
         guard case .text(let text)? = controller.document?.elements.first else {
             return XCTFail("Missing text annotation")
         }
         XCTAssertEqual(text.font.pointSize, 40)
-        XCTAssertEqual(text.size, multiline.insetBy(dx: 2, dy: 2).size)
+        XCTAssertEqual(text.size, multiline.insetBy(dx: inset.width, dy: inset.height).size)
     }
 
     func testNarrowingBottomRightCornerKeepsFullTextVisible() throws {

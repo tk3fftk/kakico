@@ -497,8 +497,35 @@ private struct ColorPresetPanel: View {
             ColorPicker("", selection: colorBinding, supportsOpacity: true)
                 .labelsHidden()
                 .help("Custom color…")
+
+            paletteDivider(width: 22, verticalPadding: 2)
+            outlineButton
         }
         .padding(2)
+    }
+
+    private var outlineButton: some View {
+        let label = controller.outlineTarget == .text ? "Text outline and shadow" : "Outline"
+        return Button {
+            controller.toggleOutline()
+        } label: {
+            Image(systemName: "square.on.square")
+                .foregroundStyle(controller.outlineEnabled ? Color.miroInk : Color.primary)
+                .font(.system(size: 16, weight: .medium))
+                .frame(width: 28, height: 28)
+                .background {
+                    if controller.outlineEnabled {
+                        RoundedRectangle(cornerRadius: 7).fill(Color.miroYellow)
+                    }
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .disabled(controller.outlineTarget == nil)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityValue(controller.outlineEnabled ? "On" : "Off")
     }
 }
 

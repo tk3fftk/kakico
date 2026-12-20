@@ -11,11 +11,23 @@ public struct SegmentElement: Codable, Equatable, Sendable, AnnotationGeometry {
     public var end: CGPoint
     public var color: RGBAColor
     public var width: CGFloat
+    public var hasOutline: Bool
 
     public init(id: ElementID = UUID(), start: CGPoint, end: CGPoint,
-                color: RGBAColor = .red, width: CGFloat = 6) {
+                color: RGBAColor = .red, width: CGFloat = 6, hasOutline: Bool = false) {
+        self.hasOutline = hasOutline
         self.id = id; self.start = start; self.end = end
         self.color = color; self.width = width
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(id: values.decode(ElementID.self, forKey: .id),
+                      start: values.decode(CGPoint.self, forKey: .start),
+                      end: values.decode(CGPoint.self, forKey: .end),
+                      color: values.decode(RGBAColor.self, forKey: .color),
+                      width: values.decode(CGFloat.self, forKey: .width),
+                      hasOutline: values.decodeIfPresent(Bool.self, forKey: .hasOutline) ?? false)
     }
 
     public func boundingBox() -> CGRect {
@@ -84,12 +96,24 @@ public struct ShapeElement: Codable, Equatable, Sendable, RectGeometry {
     public var rect: CGRect
     public var color: RGBAColor
     public var width: CGFloat
+    public var hasOutline: Bool
     public var fill: RGBAColor?
 
     public init(id: ElementID = UUID(), rect: CGRect,
-                color: RGBAColor = .red, width: CGFloat = 6, fill: RGBAColor? = nil) {
+                color: RGBAColor = .red, width: CGFloat = 6, fill: RGBAColor? = nil, hasOutline: Bool = false) {
+        self.hasOutline = hasOutline
         self.id = id; self.rect = rect; self.color = color
         self.width = width; self.fill = fill
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(id: values.decode(ElementID.self, forKey: .id),
+                      rect: values.decode(CGRect.self, forKey: .rect),
+                      color: values.decode(RGBAColor.self, forKey: .color),
+                      width: values.decode(CGFloat.self, forKey: .width),
+                      fill: values.decodeIfPresent(RGBAColor.self, forKey: .fill),
+                      hasOutline: values.decodeIfPresent(Bool.self, forKey: .hasOutline) ?? false)
     }
 
     public func boundingBox() -> CGRect { rect.insetBy(dx: -width, dy: -width) }
@@ -111,6 +135,7 @@ public struct TextElement: Codable, Equatable, Sendable, RectGeometry {
     public var size: CGSize           // measured/last-known box size
     public var string: String
     public var font: FontSpec
+    public var hasOutlineAndShadow: Bool
     public var color: RGBAColor
 
     /// Rect-backed view over the stored origin/size (which stay the encoded
@@ -121,9 +146,22 @@ public struct TextElement: Codable, Equatable, Sendable, RectGeometry {
     }
 
     public init(id: ElementID = UUID(), origin: CGPoint, size: CGSize = CGSize(width: 160, height: 40),
-                string: String = "", font: FontSpec = FontSpec(), color: RGBAColor = .red) {
+                string: String = "", font: FontSpec = FontSpec(), color: RGBAColor = .red,
+                hasOutlineAndShadow: Bool = false) {
+        self.hasOutlineAndShadow = hasOutlineAndShadow
         self.id = id; self.origin = origin; self.size = size
         self.string = string; self.font = font; self.color = color
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(id: values.decode(ElementID.self, forKey: .id),
+                      origin: values.decode(CGPoint.self, forKey: .origin),
+                      size: values.decode(CGSize.self, forKey: .size),
+                      string: values.decode(String.self, forKey: .string),
+                      font: values.decode(FontSpec.self, forKey: .font),
+                      color: values.decode(RGBAColor.self, forKey: .color),
+                      hasOutlineAndShadow: values.decodeIfPresent(Bool.self, forKey: .hasOutlineAndShadow) ?? false)
     }
 }
 

@@ -37,14 +37,45 @@ final class CanvasController {
         }
     }
 
+    private(set) var textEffectsEnabled = true
+
+    private(set) var shapeOutlineEnabled = false
+
+    var outlineTarget: StrokeWidthGroup? {
+        if let selection, let document, let index = document.index(of: selection) {
+            return document.elements[index].strokeWidthGroup
+        }
+        return tool.strokeWidthGroup
+    }
+
+    var outlineEnabled: Bool {
+        switch outlineTarget {
+        case .text: textEffectsEnabled
+        case .segment, .shape: shapeOutlineEnabled
+        case nil: false
+        }
+    }
+
+    func toggleOutline() {
+        guard !isRemovingBackground, let target = outlineTarget else { return }
+        let enabled = !outlineEnabled
+        if target == .text { textEffectsEnabled = enabled } else { shapeOutlineEnabled = enabled }
+        guard let selection else { return }
+        perform { doc in
+            doc.mutate(selection) { $0.outlineEnabled = enabled }
+        }
+        editingCanvas?.refresh()
+    }
+
     var selection: ElementID? {
-        didSet { syncToolStateFromSelection() }
+        didSet {
+            if selection == nil { adoptStrokeWidthForTool() } else { syncToolStateFromSelection() }
+        }
     }
     var tool: Tool = .arrow {
         didSet {
             if tool != oldValue { editingCanvas?.finishTextEditingAndDeselect() }
             selection = nil
-            adoptStrokeWidthForTool()
         }
     }
     weak var editingCanvas: CanvasNSView?
@@ -249,12 +280,17 @@ final class CanvasController {
 
     // MARK: - Tool state ↔ selection
 
+    /// The slider may still show a selected element from another tool family.
+    var creationStrokeWidth: CGFloat {
+        tool.strokeWidthGroup.flatMap { groupWidths[$0] } ?? strokeWidth
+    }
+
     /// Swaps in the new tool's remembered stroke width. Runs under `isSyncing`
     /// so switching tools neither edits a still-selected element nor writes
     /// the adopted value back into a group.
     private func adoptStrokeWidthForTool() {
-        guard let group = tool.strokeWidthGroup,
-              let width = groupWidths[group], width != strokeWidth else { return }
+        let width = creationStrokeWidth
+        guard width != strokeWidth else { return }
         isSyncing = true
         defer { isSyncing = false }
         strokeWidth = width
@@ -297,10 +333,12 @@ final class CanvasController {
         defer { isSyncing = false }
         let element = doc.elements[i]
         if case .text(let t) = element {
+            textEffectsEnabled = t.hasOutlineAndShadow
             let width = FontSpec.strokeWidth(forPointSize: t.font.pointSize)
             if width != strokeWidth { strokeWidth = width }
-        } else if let width = element.strokeWidth, width != strokeWidth {
-            strokeWidth = width
+        } else if let width = element.strokeWidth {
+            if let enabled = element.outlineEnabled { shapeOutlineEnabled = enabled }
+            if width != strokeWidth { strokeWidth = width }
         }
         rememberWidth(strokeWidth, for: element.strokeWidthGroup)
         if let color = element.color, color != strokeColor { strokeColor = color }

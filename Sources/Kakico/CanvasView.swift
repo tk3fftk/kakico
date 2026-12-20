@@ -4,26 +4,6 @@ import CoreGraphics
 import AnnotationModel
 import AnnotationRender
 
-private class MinimalTextView: NSTextView {
-    // IME composition can update the string without sending textDidChange.
-    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
-        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
-        (delegate as? CanvasNSView)?.syncTextEditorFrame()
-    }
-
-    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
-        super.willOpenMenu(menu, with: event)
-        menu.items.removeAll { item in
-            if let action = item.action {
-                return blockedMenuActions.contains(action)
-            }
-            return blockedMenuTitles.contains(item.title)
-        }
-        while menu.items.last?.isSeparatorItem == true { menu.removeItem(at: menu.items.count - 1) }
-        while menu.items.first?.isSeparatorItem == true { menu.removeItem(at: 0) }
-    }
-}
-
 // MARK: - SwiftUI bridge
 
 struct CanvasView: NSViewRepresentable {
@@ -115,7 +95,7 @@ final class CanvasNSView: NSView {
     // the Document copy + equality entirely on redraws with no model change
     // (e.g. the 12Hz marching-ants ticks).
     private var flattenedVersion: Int = -1
-    private var textEditor: NSTextView?
+    private var textEditor: MinimalTextView?
     private var editingTextID: ElementID?
     private var antsTimer: Timer?
     private var antsPhase: CGFloat = 0
@@ -149,6 +129,7 @@ final class CanvasNSView: NSView {
     }
 
     func refresh() {
+        if textEditor != nil { syncTextEditorFrame() }
         needsDisplay = true
     }
 
@@ -286,6 +267,7 @@ final class CanvasNSView: NSView {
             || flattenedBase !== controller.baseImage || flattenedBounds != exportBounds {
             var displayDoc = doc
             displayDoc.crop = nil
+            if let editingTextID { displayDoc.remove(editingTextID) }
             // Crop-rect drags bump the version but don't change flattened
             // content; the equality keeps them from re-flattening.
             if flattened == nil || flattenedKey != displayDoc
@@ -503,9 +485,9 @@ final class CanvasNSView: NSView {
     private func createElement(tool: Tool, at p: CGPoint) {
         guard let controller else { return }
         let color = controller.strokeColor
-        let width = controller.strokeWidth
+        let width = controller.creationStrokeWidth
         let zeroRect = CGRect(corner: p, p)
-        let new: Annotation
+        var new: Annotation
         var role: HandleRole = .bottomRight
         switch tool {
         case .arrow:
@@ -521,6 +503,7 @@ final class CanvasNSView: NSView {
         default:
             return
         }
+        new.outlineEnabled = controller.shapeOutlineEnabled
         controller.document?.add(new)
         controller.selection = new.id
         drag = .creating(new.id, role)
@@ -530,8 +513,8 @@ final class CanvasNSView: NSView {
         guard let controller else { return }
         let element = TextElement(origin: p, size: CGSize(width: 220, height: 44),
                                   string: "",
-                                  font: FontSpec(pointSize: FontSpec.suggestedPointSize(forStrokeWidth: controller.strokeWidth)),
-                                  color: controller.strokeColor)
+                                  font: FontSpec(pointSize: FontSpec.suggestedPointSize(forStrokeWidth: controller.creationStrokeWidth)),
+                                  color: controller.strokeColor, hasOutlineAndShadow: controller.textEffectsEnabled)
         controller.document?.add(.text(element))
         controller.selection = element.id
         drag = .none
@@ -677,12 +660,6 @@ final class CanvasNSView: NSView {
 // MARK: - Inline text editing
 
 extension CanvasNSView: NSTextViewDelegate {
-    /// Editor frame for a text element's model rect; the -2 inset leaves room
-    /// for the editor chrome around the rendered text.
-    private func textEditorFrame(forModelRect rect: CGRect) -> NSRect {
-        displayInfo.viewRect(forModelRect: rect).insetBy(dx: -2, dy: -2)
-    }
-
     fileprivate func beginTextEditing(for id: ElementID) {
         guard let controller,
               let element = controller.document?.elements.first(where: { $0.id == id }),
@@ -690,21 +667,23 @@ extension CanvasNSView: NSTextViewDelegate {
         commitTextEditing()
 
         let info = displayInfo
-        let tv = MinimalTextView(frame: textEditorFrame(forModelRect: element.boundingBox()))
+        let tv = MinimalTextView(frame: info.viewRect(forModelRect: element.boundingBox()))
         tv.isVerticallyResizable = false
         tv.minSize = .zero
         tv.textContainer?.lineFragmentPadding = 0
         tv.string = text.string
         tv.font = nsFont(for: text.font, scale: info.scale)
         tv.textColor = nsColor(text.color)
-        tv.backgroundColor = NSColor.textBackgroundColor.withAlphaComponent(0.9)
         tv.isRichText = false
-        tv.drawsBackground = true
+        tv.layoutManager?.delegate = tv
+        tv.drawsBackground = false
         tv.delegate = self
         addSubview(tv)
         window?.makeFirstResponder(tv)
         textEditor = tv
+        flattened = nil
         editingTextID = id
+        needsDisplay = true
         controller.editingCanvas = self
         syncTextEditorFrame()
     }
@@ -712,14 +691,24 @@ extension CanvasNSView: NSTextViewDelegate {
     /// Re-anchors the inline editor after the display mapping moved under it
     /// (pan). Sizes from the live editor string, like textDidChange, so a
     /// mid-typing pan doesn't snap the frame back to the committed text.
-    fileprivate func syncTextEditorFrame() {
+    func syncTextEditorFrame() {
         guard let tv = textEditor, let id = editingTextID,
               let element = controller?.document?.elements.first(where: { $0.id == id }),
               case .text(var t) = element else { return }
+        let color = nsColor(t.color)
+        if tv.textColor != color { tv.textColor = color }
+        let font = nsFont(for: t.font, scale: displayInfo.scale)
+        if tv.font != font { tv.font = font }
+        tv.effects = t.hasOutlineAndShadow ? TextEffects(color: t.color, pointSize: font.pointSize) : nil
         let unchanged = t.string == tv.string && !t.string.isEmpty
         t.string = tv.string
         let size = unchanged ? t.size : Renderer.editingSize(for: t)
-        let newFrame = textEditorFrame(forModelRect: CGRect(origin: t.origin, size: size))
+        // Reserve the same shadow margin in both modes so toggling never reflows text.
+        let margin = ceil(font.pointSize * 0.4)
+        let inset = CGSize(width: margin, height: margin)
+        let rect = displayInfo.viewRect(forModelRect: CGRect(origin: t.origin, size: size))
+        let newFrame = rect.insetBy(dx: -margin, dy: -margin)
+        if tv.textContainerInset != inset { tv.textContainerInset = inset }
         if tv.frame != newFrame { tv.frame = newFrame }
     }
 
@@ -738,6 +727,7 @@ extension CanvasNSView: NSTextViewDelegate {
         let newString = tv.string
         tv.removeFromSuperview()
         textEditor = nil
+        flattened = nil
         editingTextID = nil
         if controller?.editingCanvas === self { controller?.editingCanvas = nil }
         guard let controller, let id else { return }
@@ -770,7 +760,7 @@ extension CanvasNSView: NSTextViewDelegate {
     }
 }
 
-private func nsColor(_ c: RGBAColor) -> NSColor {
+func nsColor(_ c: RGBAColor) -> NSColor {
     NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a)
 }
 

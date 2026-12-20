@@ -166,7 +166,8 @@ public enum Renderer {
                 }
                 let width = element.strokeWidth ?? 0
                 let margin = max(1.5, width * 0.5) * 3 + max(1.5, width * 0.35) + 2
-                rect = rect.union(ink.insetBy(dx: -margin, dy: -margin))
+                let extra = element.outlineEnabled == true ? outlineWidth(width) : 0
+                rect = rect.union(ink.insetBy(dx: -margin - extra, dy: -margin - extra))
             }
             return rect.integral.intersection(output)
         }
@@ -288,7 +289,42 @@ public enum Renderer {
         ctx.restoreGState()
     }
 
+    private static func outlineWidth(_ width: CGFloat) -> CGFloat {
+        max(1, width * 0.25)
+    }
+
+    private static func drawOutlined(_ path: CGPath, color: RGBAColor, width: CGFloat,
+                                     fill: RGBAColor? = nil, arrow: Bool = false, in ctx: CGContext) {
+        let ink = arrow ? path : path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 10)
+        let margin = outlineWidth(width)
+        let bounds = ink.boundingBoxOfPath.insetBy(dx: -margin, dy: -margin)
+        withShadow(forStrokeWidth: width, layerBounds: bounds, in: ctx) {
+            if let fill {
+                setFill(ctx, fill)
+                ctx.addPath(path)
+                ctx.fillPath()
+            }
+            // Apply opacity once to the combined stroke and outline.
+            ctx.setAlpha(color.a)
+            ctx.beginTransparencyLayer(in: bounds.insetBy(dx: -1, dy: -1), auxiliaryInfo: nil)
+            setStroke(ctx, color.contrastingOutline, margin * 2)
+            ctx.addPath(ink)
+            ctx.strokePath()
+            ctx.setFillColor(red: color.r, green: color.g, blue: color.b, alpha: 1)
+            ctx.addPath(ink)
+            ctx.fillPath()
+            ctx.endTransparencyLayer()
+        }
+    }
+
     private static func drawLine(_ e: SegmentElement, in ctx: CGContext) {
+        if e.hasOutline {
+            let path = CGMutablePath()
+            path.move(to: e.start)
+            path.addLine(to: e.end)
+            drawOutlined(path, color: e.color, width: e.width, in: ctx)
+            return
+        }
         withShadow(forStrokeWidth: e.width, in: ctx) {
             setStroke(ctx, e.color, e.width)
             ctx.beginPath()
@@ -302,6 +338,13 @@ public enum Renderer {
         // Skitch-style arrow: one filled polygon (tapered shaft + barbed head).
         let outline = e.arrowOutline()
         guard let first = outline.first else { return }
+        if e.hasOutline {
+            let path = CGMutablePath()
+            path.addLines(between: outline)
+            path.closeSubpath()
+            drawOutlined(path, color: e.color, width: e.width, arrow: true, in: ctx)
+            return
+        }
         withShadow(forStrokeWidth: e.width, in: ctx) {
             setFill(ctx, e.color)
             ctx.beginPath()
@@ -313,6 +356,10 @@ public enum Renderer {
     }
 
     private static func drawRect(_ e: ShapeElement, in ctx: CGContext) {
+        if e.hasOutline {
+            drawOutlined(CGPath(rect: e.rect, transform: nil), color: e.color, width: e.width, fill: e.fill, in: ctx)
+            return
+        }
         withShadow(forStrokeWidth: e.width,
                    layerBounds: e.rect.insetBy(dx: -e.width / 2, dy: -e.width / 2), in: ctx) {
             if let fill = e.fill {
@@ -325,6 +372,10 @@ public enum Renderer {
     }
 
     private static func drawEllipse(_ e: ShapeElement, in ctx: CGContext) {
+        if e.hasOutline {
+            drawOutlined(CGPath(ellipseIn: e.rect, transform: nil), color: e.color, width: e.width, fill: e.fill, in: ctx)
+            return
+        }
         withShadow(forStrokeWidth: e.width,
                    layerBounds: e.rect.insetBy(dx: -e.width / 2, dy: -e.width / 2), in: ctx) {
             if let fill = e.fill {
@@ -385,7 +436,24 @@ public enum Renderer {
         let frame = CTFramesetterCreateFrame(framesetter, CFRange(location: 0, length: 0), path, nil)
 
         withYFlip(around: e.boundingBox(), in: ctx) {
-            CTFrameDraw(frame, ctx)
+            guard e.hasOutlineAndShadow else {
+                CTFrameDraw(frame, ctx)
+                return
+            }
+            let effects = TextEffects(color: e.color, pointSize: e.font.pointSize)
+            let outline = NSMutableAttributedString(attributedString: attributedString(for: e))
+            outline.addAttributes([
+                NSAttributedString.Key(kCTStrokeWidthAttributeName as String): TextEffects.strokePercent,
+                NSAttributedString.Key(kCTStrokeColorAttributeName as String): CGColor(gray: effects.outline.r, alpha: 1)
+            ], range: NSRange(location: 0, length: outline.length))
+            let setter = CTFramesetterCreateWithAttributedString(outline)
+            let stroke = CTFramesetterCreateFrame(setter, CFRange(), path, nil)
+            effects.draw(in: ctx, bounds: e.boundingBox()) {
+                ctx.setAlpha(e.color.a)
+                CTFrameDraw(stroke, ctx)
+                ctx.setAlpha(1)
+                CTFrameDraw(frame, ctx)
+            }
         }
     }
 

@@ -29,6 +29,28 @@ public enum Annotation: Codable, Equatable, Sendable, Identifiable {
     public func hitTest(_ p: CGPoint, tolerance: CGFloat) -> Bool { geometry.hitTest(p, tolerance: tolerance) }
     public func handles() -> [Handle] { geometry.handles() }
 
+    public var outlineEnabled: Bool? {
+        get {
+            switch self {
+            case .arrow(let e), .line(let e): return e.hasOutline
+            case .rectangle(let e), .ellipse(let e): return e.hasOutline
+            case .text(let e): return e.hasOutlineAndShadow
+            case .pixelate: return nil
+            }
+        }
+        set {
+            guard let enabled = newValue else { return }
+            switch self {
+            case .arrow(var e): e.hasOutline = enabled; self = .arrow(e)
+            case .line(var e): e.hasOutline = enabled; self = .line(e)
+            case .rectangle(var e): e.hasOutline = enabled; self = .rectangle(e)
+            case .ellipse(var e): e.hasOutline = enabled; self = .ellipse(e)
+            case .text(var e): e.hasOutlineAndShadow = enabled; self = .text(e)
+            case .pixelate: break
+            }
+        }
+    }
+
     /// Stroke width of the wrapped element; nil for kinds without one
     /// (text, pixelate). Setting is a no-op for those kinds and for nil.
     public var strokeWidth: CGFloat? {

@@ -5,6 +5,41 @@ import AnnotationModel
 
 @MainActor
 final class TextEditingGestureTests: XCTestCase {
+    func testCreationUsesToolSizeAfterSelectingAnotherGroup() throws {
+        let canvas = CGSize(width: 600, height: 400)
+        let controller = CanvasController()
+        controller.document = Document(baseImage: .pngData(Data()), canvasSize: canvas)
+        controller.zoomMode = .percent(1)
+        let view = CanvasNSView(frame: CGRect(origin: .zero, size: canvas))
+        view.controller = controller
+        let text = TextElement(origin: CGPoint(x: 20, y: 20), string: "あ", font: FontSpec(pointSize: 48))
+        controller.document?.add(.text(text))
+        controller.tool = .rectangle
+        controller.strokeWidth = 6
+        controller.selection = text.id
+        controller.toggleOutline()
+
+        func click(_ point: CGPoint) throws {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                                                            windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                if type == .leftMouseDown { view.mouseDown(with: event) } else { view.mouseUp(with: event) }
+            }
+        }
+
+        try click(CGPoint(x: 300, y: 200))
+        guard case .rectangle(let shape)? = controller.document?.elements.last else { return XCTFail("Missing rectangle") }
+        XCTAssertEqual(shape.width, 6)
+        XCTAssertEqual(controller.strokeWidth, 6)
+        controller.tool = .text
+        controller.strokeWidth = 10
+        controller.selection = shape.id
+        try click(CGPoint(x: 50, y: 60))
+        guard case .text(let created)? = controller.document?.elements.last else { return XCTFail("Missing text") }
+        XCTAssertEqual(created.font.pointSize, FontSpec.suggestedPointSize(forStrokeWidth: 10))
+        XCTAssertTrue(created.hasOutlineAndShadow)
+    }
+
     func testOutsideClickCommitsAndDeselectsBeforeNextTextCreation() throws {
         let canvas = CGSize(width: 500, height: 400)
         let controller = CanvasController()
