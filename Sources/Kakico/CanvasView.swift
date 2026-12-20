@@ -93,7 +93,8 @@ final class CanvasNSView: NSView {
     private var antsPhase: CGFloat = 0
 
     override var isFlipped: Bool { false }
-    override var acceptsFirstResponder: Bool { true }
+    // Keep AppKit from ending editing before mouseDown can consume the outside click.
+    override var acceptsFirstResponder: Bool { textEditor == nil }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -385,7 +386,12 @@ final class CanvasNSView: NSView {
     // MARK: Mouse
 
     override func mouseDown(with event: NSEvent) {
-        commitTextEditing()
+        if textEditor != nil {
+            controller?.selection = nil
+            commitTextEditing()
+            window?.makeFirstResponder(self)
+            return
+        }
         guard let controller, controller.document != nil, !controller.isRemovingBackground else { return }
         let info = displayInfo
         let viewPoint = convert(event.locationInWindow, from: nil)
@@ -689,6 +695,7 @@ extension CanvasNSView: NSTextViewDelegate {
     func commitTextEditing() {
         guard let tv = textEditor, let id = editingTextID, let controller else { return }
         let newString = tv.string
+        tv.delegate = nil
         tv.removeFromSuperview()
         textEditor = nil
         editingTextID = nil
