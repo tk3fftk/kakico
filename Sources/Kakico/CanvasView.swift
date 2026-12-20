@@ -53,7 +53,7 @@ final class CanvasBoardView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        canvas.finishEditingFromOutsideClick()
+        canvas.finishTextEditingAndDeselect()
     }
 }
 
@@ -409,7 +409,7 @@ final class CanvasNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if textEditor != nil {
-            finishEditingFromOutsideClick()
+            finishTextEditingAndDeselect()
             return
         }
         guard let controller, controller.document != nil, !controller.isRemovingBackground else { return }
@@ -696,7 +696,7 @@ extension CanvasNSView: NSTextViewDelegate {
         window?.makeFirstResponder(tv)
         textEditor = tv
         editingTextID = id
-        controller.isEditingText = true
+        controller.editingCanvas = self
     }
 
     /// Re-anchors the inline editor after the display mapping moved under it
@@ -712,7 +712,7 @@ extension CanvasNSView: NSTextViewDelegate {
         if tv.frame != newFrame { tv.frame = newFrame }
     }
 
-    fileprivate func finishEditingFromOutsideClick() {
+    func finishTextEditingAndDeselect() {
         guard textEditor != nil else { return }
         commitTextEditing()
         controller?.selection = nil
@@ -728,7 +728,7 @@ extension CanvasNSView: NSTextViewDelegate {
         tv.removeFromSuperview()
         textEditor = nil
         editingTextID = nil
-        controller?.isEditingText = false
+        if controller?.editingCanvas === self { controller?.editingCanvas = nil }
         guard let controller, let id else { return }
 
         if newString.isEmpty {

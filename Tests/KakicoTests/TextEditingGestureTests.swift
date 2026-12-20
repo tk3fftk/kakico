@@ -46,25 +46,8 @@ final class TextEditingGestureTests: XCTestCase {
     }
 
     func testWindowClickCommitsMarkedTextAndRestoresFocus() throws {
-        _ = NSApplication.shared
-        let frame = CGRect(x: 0, y: 0, width: 600, height: 448)
-        let window = NSWindow(contentRect: frame, styleMask: .titled, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let (window, board, controller, editor) = try beginMarkedTextEditing()
         defer { window.close() }
-        let board = CanvasBoardView(frame: frame)
-        let controller = CanvasController()
-        controller.document = Document(baseImage: .pngData(Data()), canvasSize: CGSize(width: 500, height: 400))
-        controller.tool = .text
-        board.canvas.controller = controller
-        window.contentView = board
-        board.needsLayout = true
-        board.layoutSubtreeIfNeeded()
-
-        try click(CGPoint(x: 110, y: 360), in: board)
-        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
-        editor.setMarkedText("にほん", selectedRange: NSRange(location: 3, length: 0),
-                             replacementRange: NSRange(location: NSNotFound, length: 0))
-        XCTAssertTrue(editor.hasMarkedText())
         try click(CGPoint(x: 480, y: 100), in: board)
         XCTAssertTrue(window.firstResponder === board.canvas)
         XCTAssertFalse(editor.hasMarkedText())
@@ -85,6 +68,50 @@ final class TextEditingGestureTests: XCTestCase {
         XCTAssertNil(controller.selection)
         XCTAssertFalse(controller.isEditingText)
         XCTAssertEqual(controller.document, committed)
+    }
+
+    func testChangingToolCommitsTextAndReturnsFocusToCanvas() throws {
+        let (window, board, controller, editor) = try beginMarkedTextEditing()
+        defer { window.close() }
+        controller.tool = .arrow
+
+        XCTAssertEqual(controller.tool, .arrow)
+        XCTAssertNil(controller.selection)
+        XCTAssertFalse(controller.isEditingText)
+        XCTAssertTrue(window.firstResponder === board.canvas)
+        XCTAssertNil(editor.superview)
+        guard case .text(let text)? = controller.document?.elements.first else { return XCTFail("Missing text") }
+        XCTAssertEqual(text.string, "にほん")
+
+        controller.tool = .text
+        try click(CGPoint(x: 480, y: 100), in: board)
+        XCTAssertTrue(controller.isEditingText)
+        controller.tool = .select
+        XCTAssertEqual(controller.document?.elements.count, 1)
+        XCTAssertFalse(controller.isEditingText)
+        XCTAssertTrue(window.firstResponder === board.canvas)
+    }
+
+    private func beginMarkedTextEditing() throws -> (NSWindow, CanvasBoardView, CanvasController, NSTextView) {
+        _ = NSApplication.shared
+        let frame = CGRect(x: 0, y: 0, width: 600, height: 448)
+        let window = NSWindow(contentRect: frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let board = CanvasBoardView(frame: frame)
+        let controller = CanvasController()
+        controller.document = Document(baseImage: .pngData(Data()), canvasSize: CGSize(width: 500, height: 400))
+        controller.tool = .text
+        board.canvas.controller = controller
+        window.contentView = board
+        board.needsLayout = true
+        board.layoutSubtreeIfNeeded()
+
+        try click(CGPoint(x: 110, y: 360), in: board)
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.setMarkedText("にほん", selectedRange: NSRange(location: 3, length: 0),
+                             replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(editor.hasMarkedText())
+        return (window, board, controller, editor)
     }
 
     private func click(_ point: CGPoint, in board: CanvasBoardView) throws {
