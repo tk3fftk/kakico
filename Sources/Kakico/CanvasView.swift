@@ -23,15 +23,37 @@ private class MinimalTextView: NSTextView {
 struct CanvasView: NSViewRepresentable {
     var controller: CanvasController
 
-    func makeNSView(context: Context) -> CanvasNSView {
-        let view = CanvasNSView()
-        view.controller = controller
-        return view
+    func makeNSView(context: Context) -> CanvasBoardView {
+        let board = CanvasBoardView()
+        board.canvas.controller = controller
+        return board
     }
 
-    func updateNSView(_ view: CanvasNSView, context: Context) {
-        view.controller = controller
-        view.refresh()
+    func updateNSView(_ board: CanvasBoardView, context: Context) {
+        board.canvas.controller = controller
+        board.canvas.refresh()
+    }
+}
+
+/// Own the margins so clicks there can finish editing without starting a canvas gesture.
+final class CanvasBoardView: NSView {
+    let canvas = CanvasNSView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        addSubview(canvas)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        canvas.frame = CGRect(x: 76, y: 24, width: max(0, bounds.width - 100),
+                              height: max(0, bounds.height - 48))
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        canvas.finishEditingFromOutsideClick()
     }
 }
 
@@ -387,9 +409,7 @@ final class CanvasNSView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         if textEditor != nil {
-            controller?.selection = nil
-            commitTextEditing()
-            window?.makeFirstResponder(self)
+            finishEditingFromOutsideClick()
             return
         }
         guard let controller, controller.document != nil, !controller.isRemovingBackground else { return }
@@ -692,14 +712,24 @@ extension CanvasNSView: NSTextViewDelegate {
         if tv.frame != newFrame { tv.frame = newFrame }
     }
 
+    fileprivate func finishEditingFromOutsideClick() {
+        guard textEditor != nil else { return }
+        commitTextEditing()
+        controller?.selection = nil
+        window?.makeFirstResponder(self)
+    }
+
     func commitTextEditing() {
-        guard let tv = textEditor, let id = editingTextID, let controller else { return }
-        let newString = tv.string
+        guard let tv = textEditor else { return }
+        let id = editingTextID
         tv.delegate = nil
+        if tv.hasMarkedText() { tv.unmarkText() }
+        let newString = tv.string
         tv.removeFromSuperview()
         textEditor = nil
         editingTextID = nil
-        controller.isEditingText = false
+        controller?.isEditingText = false
+        guard let controller, let id else { return }
 
         if newString.isEmpty {
             controller.perform { $0.remove(id) }
