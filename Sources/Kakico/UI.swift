@@ -141,9 +141,6 @@ private struct CanvasPane: View {
             MiroGrid(color: MiroTheme.grid(scheme))
             if controller.hasDocument {
                 CanvasView(controller: controller)
-                    .padding(.leading, 76)
-                    .padding(.trailing, 24)
-                    .padding(.vertical, 24)
             } else {
                 EmptyState(controller: controller)
             }

@@ -42,13 +42,16 @@ final class CanvasController {
     }
     var tool: Tool = .arrow {
         didSet {
+            if tool != oldValue { editingCanvas?.finishTextEditingAndDeselect() }
             selection = nil
             adoptStrokeWidthForTool()
         }
     }
+    weak var editingCanvas: CanvasNSView?
+
     /// True while the inline text annotation editor is active; disables the
     /// unmodified single-letter tool shortcuts so they don't steal typing.
-    var isEditingText = false
+    var isEditingText: Bool { editingCanvas != nil }
     var strokeColor: RGBAColor = .red {
         didSet { applyColorToSelection() }
     }

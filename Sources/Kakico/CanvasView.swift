@@ -23,15 +23,37 @@ private class MinimalTextView: NSTextView {
 struct CanvasView: NSViewRepresentable {
     var controller: CanvasController
 
-    func makeNSView(context: Context) -> CanvasNSView {
-        let view = CanvasNSView()
-        view.controller = controller
-        return view
+    func makeNSView(context: Context) -> CanvasBoardView {
+        let board = CanvasBoardView()
+        board.canvas.controller = controller
+        return board
     }
 
-    func updateNSView(_ view: CanvasNSView, context: Context) {
-        view.controller = controller
-        view.refresh()
+    func updateNSView(_ board: CanvasBoardView, context: Context) {
+        board.canvas.controller = controller
+        board.canvas.refresh()
+    }
+}
+
+/// Own the margins so clicks there can finish editing without starting a canvas gesture.
+final class CanvasBoardView: NSView {
+    let canvas = CanvasNSView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        addSubview(canvas)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        canvas.frame = CGRect(x: 76, y: 24, width: max(0, bounds.width - 100),
+                              height: max(0, bounds.height - 48))
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        canvas.finishTextEditingAndDeselect()
     }
 }
 
@@ -93,7 +115,8 @@ final class CanvasNSView: NSView {
     private var antsPhase: CGFloat = 0
 
     override var isFlipped: Bool { false }
-    override var acceptsFirstResponder: Bool { true }
+    // Keep AppKit from ending editing before mouseDown can consume the outside click.
+    override var acceptsFirstResponder: Bool { textEditor == nil }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -385,7 +408,10 @@ final class CanvasNSView: NSView {
     // MARK: Mouse
 
     override func mouseDown(with event: NSEvent) {
-        commitTextEditing()
+        if textEditor != nil {
+            finishTextEditingAndDeselect()
+            return
+        }
         guard let controller, controller.document != nil, !controller.isRemovingBackground else { return }
         let info = displayInfo
         let viewPoint = convert(event.locationInWindow, from: nil)
@@ -670,7 +696,7 @@ extension CanvasNSView: NSTextViewDelegate {
         window?.makeFirstResponder(tv)
         textEditor = tv
         editingTextID = id
-        controller.isEditingText = true
+        controller.editingCanvas = self
     }
 
     /// Re-anchors the inline editor after the display mapping moved under it
@@ -686,13 +712,24 @@ extension CanvasNSView: NSTextViewDelegate {
         if tv.frame != newFrame { tv.frame = newFrame }
     }
 
+    func finishTextEditingAndDeselect() {
+        guard textEditor != nil else { return }
+        commitTextEditing()
+        controller?.selection = nil
+        window?.makeFirstResponder(self)
+    }
+
     func commitTextEditing() {
-        guard let tv = textEditor, let id = editingTextID, let controller else { return }
+        guard let tv = textEditor else { return }
+        let id = editingTextID
+        tv.delegate = nil
+        if tv.hasMarkedText() { tv.unmarkText() }
         let newString = tv.string
         tv.removeFromSuperview()
         textEditor = nil
         editingTextID = nil
-        controller.isEditingText = false
+        if controller?.editingCanvas === self { controller?.editingCanvas = nil }
+        guard let controller, let id else { return }
 
         if newString.isEmpty {
             controller.perform { $0.remove(id) }
