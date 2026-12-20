@@ -348,6 +348,19 @@ public enum Renderer {
         return NSAttributedString(string: e.string, attributes: attrs)
     }
 
+    /// Grow to the longest explicit line during editing. Keep the original
+    /// width as a minimum and leave manual resize wrapping to suggestedSize.
+    public static func editingSize(for element: TextElement) -> CGSize {
+        var text = element
+        // Core Text omits the empty line after a final return.
+        if text.string.last?.isNewline == true { text.string.append("M") }
+        let setter = CTFramesetterCreateWithAttributedString(attributedString(for: text))
+        let unlimited = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        let fit = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, unlimited, nil)
+        text.size.width = max(text.size.width, ceil(fit.width) + 2)
+        return suggestedSize(for: text)
+    }
+
     /// Size needed to render the full string wrapped at the element's current
     /// width. CoreText drops lines that don't fit the frame rect, so callers
     /// must grow `size` to this value or overflowing text silently disappears.

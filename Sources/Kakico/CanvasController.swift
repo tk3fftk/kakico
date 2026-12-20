@@ -74,10 +74,11 @@ final class CanvasController {
     /// The reference widths scaled and clamped to the canvas; at the reference
     /// canvas size these are the reference widths themselves.
     private static func defaultGroupWidths(forCanvasSize size: CGSize) -> [StrokeWidthGroup: CGFloat] {
-        [
-            .segment: DefaultStrokeWidth.width(reference: DefaultStrokeWidth.segmentReferenceWidth, forCanvasSize: size),
+        let segment = DefaultStrokeWidth.width(reference: DefaultStrokeWidth.segmentReferenceWidth, forCanvasSize: size)
+        return [
+            .segment: segment,
             .shape: DefaultStrokeWidth.width(reference: DefaultStrokeWidth.shapeReferenceWidth, forCanvasSize: size),
-            .text: DefaultStrokeWidth.width(reference: DefaultStrokeWidth.segmentReferenceWidth, forCanvasSize: size),
+            .text: max(DefaultStrokeWidth.range.lowerBound, segment * 0.8),
         ]
     }
     private static let exportBoundsKey = "exportBounds"
