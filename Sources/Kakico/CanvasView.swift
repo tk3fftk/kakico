@@ -672,7 +672,7 @@ extension CanvasNSView: NSTextViewDelegate {
         tv.minSize = .zero
         tv.textContainer?.lineFragmentPadding = 0
         tv.string = text.string
-        tv.font = nsFont(for: text.font, scale: info.scale)
+        tv.font = text.font.annotationFont(scale: info.scale) as NSFont
         tv.textColor = nsColor(text.color)
         tv.isRichText = false
         tv.layoutManager?.delegate = tv
@@ -697,7 +697,7 @@ extension CanvasNSView: NSTextViewDelegate {
               case .text(var t) = element else { return }
         let color = nsColor(t.color)
         if tv.textColor != color { tv.textColor = color }
-        let font = nsFont(for: t.font, scale: displayInfo.scale)
+        let font = t.font.annotationFont(scale: displayInfo.scale) as NSFont
         if tv.font != font { tv.font = font }
         tv.effects = t.hasOutlineAndShadow ? TextEffects(color: t.color, pointSize: font.pointSize) : nil
         let unchanged = t.string == tv.string && !t.string.isEmpty
@@ -762,13 +762,4 @@ extension CanvasNSView: NSTextViewDelegate {
 
 func nsColor(_ c: RGBAColor) -> NSColor {
     NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a)
-}
-
-private func nsFont(for spec: FontSpec, scale: CGFloat) -> NSFont {
-    let size = spec.pointSize * scale
-    let base = NSFont(name: spec.family, size: size) ?? NSFont.systemFont(ofSize: size)
-    if spec.bold {
-        return NSFontManager.shared.convert(base, toHaveTrait: .boldFontMask)
-    }
-    return base
 }
