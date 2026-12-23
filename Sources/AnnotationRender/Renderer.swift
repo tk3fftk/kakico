@@ -391,7 +391,7 @@ public enum Renderer {
         let traits: CTFontSymbolicTraits = e.font.bold ? .traitBold : []
         let base = CTFontCreateWithName(e.font.family as CFString, e.font.pointSize, nil)
         let font = CTFontCreateCopyWithSymbolicTraits(base, e.font.pointSize, nil, traits, traits) ?? base
-        let color = CGColor(red: e.color.r, green: e.color.g, blue: e.color.b, alpha: e.color.a)
+        let color = CGColor(srgbRed: e.color.r, green: e.color.g, blue: e.color.b, alpha: e.color.a)
         let attrs: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
