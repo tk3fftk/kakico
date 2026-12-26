@@ -58,6 +58,25 @@ final class AnnotationRenderTests: XCTestCase {
         }
     }
 
+    func testCommittedTextPreservesSRGBColor() throws {
+        let size = CGSize(width: 100, height: 100)
+        let base = solidImage(size, color: (1, 1, 1))
+        var doc = Document(baseImage: .pngData(Data()), canvasSize: size)
+        let color = RGBAColor(r: 211 / 255, g: 62 / 255, b: 64 / 255)
+        let text = TextElement(origin: .zero, size: size, string: "H", font: FontSpec(pointSize: 64), color: color)
+        doc.add(.text(text))
+        let image = try XCTUnwrap(Renderer.flatten(doc, baseImage: base))
+        let bytes = try XCTUnwrap(image.dataProvider?.data as Data?)
+        // On white, the darkest green channel identifies fully covered glyph pixels.
+        let offsets = (0..<image.height).flatMap { row in
+            (0..<image.width).map { row * image.bytesPerRow + $0 * 4 }
+        }
+        let ink = try XCTUnwrap(offsets.min { bytes[$0 + 1] < bytes[$1 + 1] })
+        XCTAssertEqual(Int(bytes[ink]), 211, accuracy: 1)
+        XCTAssertEqual(Int(bytes[ink + 1]), 62, accuracy: 1)
+        XCTAssertEqual(Int(bytes[ink + 2]), 64, accuracy: 1)
+    }
+
     func testTextOutlineColorsAndLayout() throws {
         for color in [RGBAColor.blue, .pink, .red, .black] {
             XCTAssertEqual(TextEffects(color: color, pointSize: 40).outline, .white)
